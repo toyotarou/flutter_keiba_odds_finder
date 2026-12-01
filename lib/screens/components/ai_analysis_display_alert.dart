@@ -223,36 +223,40 @@ class _AiAnalysisDisplayAlertState extends ConsumerState<AiAnalysisDisplayAlert>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Stack(
-                  children: <Widget>[
-                    const Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: <Widget>[
-                        Text('馬眼力ピックアップ', style: TextStyle(fontSize: 12)),
-
-                        SizedBox.shrink(),
-
-                      ],
+                // 20261201 見出しの右に結果の文（黄色）を重ねていたが、文が長いと右にはみ出していた（豊田さんのスマホ）。
+                //   見出しの下の行に分けて、入りきらないときは折り返す。
+                // Stack(
+                //   children: <Widget>[
+                //     const Row(
+                //       mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                //       children: <Widget>[
+                //         Text('馬眼力ピックアップ', style: TextStyle(fontSize: 12)),
+                //         SizedBox.shrink(),
+                //       ],
+                //     ),
+                //     Row(
+                //       mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                //       children: <Widget>[
+                //         const SizedBox.shrink(),
+                //         if (adjustedResultText != null)
+                //           Text(
+                //             adjustedResultText,
+                //             style: const TextStyle(fontSize: 11, color: Colors.yellowAccent, fontWeight: FontWeight.bold),
+                //           ),
+                //       ],
+                //     ),
+                //   ],
+                // ),   // 旧（20261201 まで）
+                const Text('馬眼力ピックアップ', style: TextStyle(fontSize: 12)),
+                if (adjustedResultText != null)
+                  SizedBox(
+                    width: double.infinity,
+                    child: Text(
+                      adjustedResultText,
+                      textAlign: TextAlign.right,
+                      style: const TextStyle(fontSize: 11, color: Colors.yellowAccent, fontWeight: FontWeight.bold),
                     ),
-
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: <Widget>[
-                        const SizedBox.shrink(),
-
-                        if (adjustedResultText != null)
-                          Text(
-                            adjustedResultText,
-                            style: const TextStyle(
-                              fontSize: 11,
-                              color: Colors.yellowAccent,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
+                  ),
 
                 Divider(color: Colors.white.withValues(alpha: 0.4), thickness: 5),
                 if (widget.upsetRaceValue != null) ...<Widget>[

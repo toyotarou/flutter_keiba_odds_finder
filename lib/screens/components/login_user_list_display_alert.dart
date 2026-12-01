@@ -393,7 +393,19 @@ class _CourseEditDialogState extends State<_CourseEditDialog> {
                 Divider(color: Colors.white.withValues(alpha: 0.4), thickness: 5),
                 Expanded(
                   child: SingleChildScrollView(
-                    child: Column(
+                    // 20261201 利用者リストの上に重ねて出すので、後ろの文字が透けて読みにくかった（豊田さんのスマホ）。
+                    //   中身の周りだけ、会員番号の一覧と同じ半透明の黒で囲む（ダイアログ全体は黒くしない）。
+                    //   Container の色で囲むと、ラジオボタンの行（ListTile）が「背景や押したときの効果が隠れる」という
+                    //   エラーを出すので、Material で囲む（見た目は同じ）。
+                    child: Material(
+                      color: Colors.black.withValues(alpha: 0.5),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(5),
+                        side: BorderSide(color: Colors.white.withValues(alpha: 0.3)),
+                      ),
+                      child: Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
                         RadioGroup<String>(
@@ -418,9 +430,29 @@ class _CourseEditDialogState extends State<_CourseEditDialog> {
 
                         if (_course != 'eternal') ...<Widget>[
                           const SizedBox(height: 10),
-                          Text(
-                            '有効期限：${(_expiresDate == null) ? 'なし' : '${_format(_expiresDate!)} まで'}',
-                            style: const TextStyle(fontSize: 12),
+                          Row(
+                            children: <Widget>[
+                              Expanded(
+                                child: Text(
+                                  '有効期限：${(_expiresDate == null) ? 'なし' : '${_format(_expiresDate!)} まで'}',
+                                  style: const TextStyle(fontSize: 12),
+                                ),
+                              ),
+                              // 20261201 期限を空に戻すボタン（豊田さん「期限を空にできません」）。押してから「決定」で保存する
+                              if (_expiresDate != null)
+                                GestureDetector(
+                                  onTap: () => setState(() => _expiresDate = null),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 8),
+                                    decoration: BoxDecoration(
+                                      color: Colors.black.withValues(alpha: 0.5),
+                                      borderRadius: BorderRadius.circular(5),
+                                      border: Border.all(color: Colors.white.withValues(alpha: 0.4)),
+                                    ),
+                                    child: const Text('期限なし', style: TextStyle(fontSize: 10)),
+                                  ),
+                                ),
+                            ],
                           ),
                           CalendarDatePicker(
                             // 期限の日が変わったら作り直す（選んだ日の月を出すため）
@@ -443,6 +475,8 @@ class _CourseEditDialogState extends State<_CourseEditDialog> {
                               : ElevatedButton(onPressed: _decide, child: const Text('決定')),
                         ),
                       ],
+                    ),
+                    ),
                     ),
                   ),
                 ),

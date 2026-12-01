@@ -38,6 +38,7 @@ class TotalForecastDisplayAlert extends ConsumerStatefulWidget {
     this.upsetRaceValue,
     this.raceMetrics,
     this.raceMetricNotes,
+    this.mediumBandByHorseNo,
   });
 
   /// 6分前オッズのリスト（オッズ昇順ソート済み）。
@@ -54,6 +55,9 @@ class TotalForecastDisplayAlert extends ConsumerStatefulWidget {
 
   /// 3指標の数字に添える言葉（「暫定」「E5」「参考・複勝オッズ」など）。サーバーが計算した値のときだけ入る。
   final Map<String, String>? raceMetricNotes;
+  /// @ANCHOR-20261201-COURSE-FORECAST  medium コースのときだけ渡す：候補馬の 馬番 → 人気帯（A / B）。
+  ///   渡されたときは、AI の印の代わりに候補馬の印を出し、馬眼力指数は読まない（AI が出した数字のため）。
+  final Map<int, String>? mediumBandByHorseNo;
   final String? overrideDate;
   final String? overrideKaisuuBashoDay;
   final PopularityRankOddsMedianModel? overrideMedianModel;
@@ -156,7 +160,12 @@ class _TotalForecastDisplayAlertState extends ConsumerState<TotalForecastDisplay
         setState(() => _isLoading = true);
       }
     });
-    await Future.wait(<Future<void>>[_fetchHighProbabilityHorses(), _fetchBaganrikiIndex()]);
+    // await Future.wait(<Future<void>>[_fetchHighProbabilityHorses(), _fetchBaganrikiIndex()]);   // 旧（20261201 まで）
+    // medium コースのときは、馬眼力指数（AI が出した数字）を読まない
+    await Future.wait(<Future<void>>[
+      _fetchHighProbabilityHorses(),
+      if (widget.mediumBandByHorseNo == null) _fetchBaganrikiIndex(),
+    ]);
     _loadingTimer?.cancel();
     _loadingTimer = null;
     if (mounted) {
@@ -496,7 +505,11 @@ class _TotalForecastDisplayAlertState extends ConsumerState<TotalForecastDisplay
     final int popularity = index + 1;
     final String horseName = widget.horseModelMap[item.num]?.name ?? '';
     final int? rank = widget.numToRankMap[item.num];
-    final bool isAiPickup = _aiPickupNums.contains(item.num);
+    // final bool isAiPickup = _aiPickupNums.contains(item.num);   // 旧（20261201 まで）
+    // medium コースのときは、候補馬（A帯・B帯）に印を付ける
+    final bool isAiPickup = (widget.mediumBandByHorseNo != null)
+        ? widget.mediumBandByHorseNo!.containsKey(item.num)
+        : _aiPickupNums.contains(item.num);
     final bool hasAnalysis = _highProbabilityPopularities.contains(popularity);
     final bool isInHighlight = pickupPopularitySet.contains(popularity);
 
@@ -698,6 +711,24 @@ class _TotalForecastDisplayAlertState extends ConsumerState<TotalForecastDisplay
 
   /// AI が選んだ馬に、おすすめ度のバッジを表示する。
   Widget _buildAiBadge(int horseNum) {
+    // medium コースのときは、候補馬の人気帯（A帯・B帯）を medium の色（2着の色）の枠で出す。おすすめ度は無い
+    final String? mediumBand = widget.mediumBandByHorseNo?[horseNum];
+    if (mediumBand != null) {
+      return Center(
+        child: Container(
+          margin: const EdgeInsets.all(5),
+          padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 10),
+          decoration: BoxDecoration(
+            border: Border.all(color: const Color(0xFFC0C0C0)),
+            borderRadius: BorderRadius.circular(3),
+          ),
+          child: Text(
+            '$mediumBand帯',
+            style: const TextStyle(fontSize: 9, color: Color(0xFFC0C0C0), fontWeight: FontWeight.bold),
+          ),
+        ),
+      );
+    }
     return Center(
       child: Stack(
         children: <Widget>[

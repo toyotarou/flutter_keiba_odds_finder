@@ -18,10 +18,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../const/const.dart';
 import '../../controllers/controllers_mixin.dart';
+import '../../data/http/client.dart';
+import '../../data/http/path.dart';
 import '../../extensions/extensions.dart';
 import '../../main.dart';
 import '../../models/common/ai_response_recommend_horse_model.dart';
 import '../../models/horse_model.dart';
+import '../../models/medium_selection_model.dart';
 import '../../models/odds_model.dart';
 import '../../models/popularity_rank_odds_median_model.dart';
 import '../../models/race_model.dart';
@@ -33,6 +36,7 @@ import '../components/ai_analysis_display_alert.dart';
 
 import '../components/horse_detail_display_alert.dart';
 import '../components/horse_odds_ranking_display_alert.dart';
+import '../components/medium_selection_alert.dart';
 import '../components/payout_data_display_alert.dart';
 
 import '../components/total_forecast_display_alert.dart';
@@ -219,12 +223,62 @@ class _RaceContentPageState extends ConsumerState<RaceContentPage> with Controll
     return _resolveMinTiming(_oddsForRace, _configFirstKey, _configLastKey);
   }
 
+  /// @ANCHOR-20261201-MEDIUM-SELECTION  ログイン中の人の user_id（「候補馬」ボタンを medium コースの人だけに出すために使う）
+  String _loggedInUserId = '';
+
+  /// @ANCHOR-20261201-COURSE-FORECAST  ログイン中の人のコース（一覧がまだ届いていないときは null）。
+  String? get _loginCourse => appParamState.keepLoginUserMap[_loggedInUserId]?.displayCourse;
+
+  /// premium・eternal の人か（「AI予想」「予想総括」に、今まで通りの AI の中身を出す）。
+  bool get _isPremiumCourse => _loginCourse == 'premium' || _loginCourse == 'eternal';
+
+  /// medium の人か（「AI予想」「予想総括」に、サーバで計算した候補馬を出す）。
+  bool get _isMediumCourse => _loginCourse == 'medium';
+
+  /// medium の候補馬をサーバから読む。まだ用意できていない・読めないときは null。
+  Future<MediumSelectionModel?> _fetchMediumSelection() async {
+    try {
+      final (:String kaisuu, :String basho, :String day) = parseKbdParts(appParamState.selectedScheduleKaisuuBashoDay);
+      final Map<String, dynamic> data =
+          (await ref
+                  .read(httpClientProvider)
+                  .get(
+                    path: APIPath.getHorseOddsFinderMediumSelection,
+                    queryParameters: <String, dynamic>{
+                      'user_id': _loggedInUserId,
+                      'date': appParamState.selectedScheduleDate,
+                      'kaisuu': kaisuu,
+                      'basho': basho,
+                      'day': day,
+                      'race': widget.raceNumber.toString(),
+                    },
+                  ))
+              as Map<String, dynamic>;
+      if (data['success'] == true && data['data'] is Map<String, dynamic>) {
+        return MediumSelectionModel.fromJson(data['data'] as Map<String, dynamic>);
+      }
+    } catch (_) {
+      // 読めないときは null（呼び出し側で案内を出す）
+    }
+    return null;
+  }
+
+  /// ログイン中の人の user_id を、端末の保存から読む。
+  Future<void> _loadLoggedInUserId() async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    final String userId = (prefs.getString('loggedInUserId') ?? '').trim();
+    if (mounted && userId != _loggedInUserId) {
+      setState(() => _loggedInUserId = userId);
+    }
+  }
+
   /// 画面表示後に、馬眼力指数・払戻金の有無・保存済みの AI 予想（1st → 2nd の順）を取得する。
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
+        _loadLoggedInUserId();   // 20261201 「候補馬」ボタン（medium コース）の出し分け用
         _fetchBaganrikiIndex();
         _fetchPayoutExists();
         // 1st AI → 2nd AI の順に呼ぶ（仕様: 2nd AI は 1st AI と同じ入力で独立評価し、その後に統合する）。
@@ -1411,7 +1465,8 @@ class _RaceContentPageState extends ConsumerState<RaceContentPage> with Controll
             const SizedBox(width: 20),
 
             // 「AI予想」アラートと同じ候補馬（_aiForecastScoreMap）にバッジを出す
-            if (horse != null && _aiForecastScoreMap.containsKey(horse.num)) ...<Widget>[
+            // 20261201 AI のバッジは premium・eternal の人だけ（medium・standard には AI の中身を出さない）
+            if (_isPremiumCourse && horse != null && _aiForecastScoreMap.containsKey(horse.num)) ...<Widget>[
               Stack(
                 children: <Widget>[
                   Container(
@@ -1685,7 +1740,13 @@ class _RaceContentPageState extends ConsumerState<RaceContentPage> with Controll
               ValueListenableBuilder<int>(
                 valueListenable: _remainingSecondsNotifier,
                 builder: (BuildContext _, int remainingSeconds, Widget? __) {
-                  final bool showForecastButtons = remainingSeconds <= 180 || _firstAiOk;
+                  // @ANCHOR-20261201-COURSE-FORECAST  コースで出し分ける（豊田さん 12/1）
+                  //   premium・eternal：今まで通り（3分前を過ぎた、または AI予想が取れているとき）。中身も今まで通り
+                  //   medium：同じ2つのボタンを出し、中身をサーバで計算した候補馬に入れ替える（6分前のオッズがあれば出す）
+                  //   standard（空欄を含む）：2つとも出さない
+                  // final bool showForecastButtons = remainingSeconds <= 180 || _firstAiOk;   // 旧（20261201 まで）
+                  final bool showForecastButtons =
+                      _isMediumCourse || (_isPremiumCourse && (remainingSeconds <= 180 || _firstAiOk));
                   return Row(
                 children: <Widget>[
                   Material(
@@ -1727,6 +1788,51 @@ class _RaceContentPageState extends ConsumerState<RaceContentPage> with Controll
                     ),
                   ),
 
+                  // 20261201 別の「候補馬」ボタンはやめた（豊田さん：ボタンを増やさず、「AI予想」「予想総括」の中身をコースで入れ替える）
+                  // // @ANCHOR-20261201-MEDIUM-SELECTION  「候補馬」ボタン。コースが medium の人だけに出す（豊田さん決定 A）。
+                  // //   押すと、サーバで計算した候補馬と理由（v1.3.3・AI は使わない）を小さいダイアログで出す。
+                  // if (appParamState.keepLoginUserMap[_loggedInUserId]?.displayCourse == 'medium') ...<Widget>[
+                  //   const SizedBox(width: 10),
+                  //
+                  //   Material(
+                  //     color: Colors.transparent,
+                  //     borderRadius: BorderRadius.circular(10),
+                  //     child: InkWell(
+                  //       onTap: () {
+                  //         final (:String kaisuu, :String basho, :String day) = parseKbdParts(
+                  //           appParamState.selectedScheduleKaisuuBashoDay,
+                  //         );
+                  //         OddsFinderDialog(
+                  //           context: context,
+                  //           hideRaceOverlay: true,
+                  //           widget: MediumSelectionAlert(
+                  //             userId: _loggedInUserId,
+                  //             date: appParamState.selectedScheduleDate,
+                  //             kaisuu: kaisuu,
+                  //             basho: basho,
+                  //             day: day,
+                  //             raceNumber: widget.raceNumber,
+                  //           ),
+                  //         );
+                  //       },
+                  //       borderRadius: BorderRadius.circular(10),
+                  //       splashColor: const Color(0xFFC0C0C0).withValues(alpha: 0.35),
+                  //       highlightColor: const Color(0xFFC0C0C0).withValues(alpha: 0.1),
+                  //       child: Container(
+                  //         padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 10),
+                  //         decoration: BoxDecoration(
+                  //           border: Border.all(color: const Color(0xFFC0C0C0)),
+                  //           borderRadius: BorderRadius.circular(10),
+                  //         ),
+                  //         child: const Text(
+                  //           '候補馬',
+                  //           style: TextStyle(fontSize: 10, color: Color(0xFFC0C0C0), fontWeight: FontWeight.bold),
+                  //         ),
+                  //       ),
+                  //     ),
+                  //   ),
+                  // ],   // 旧（20261201 14:10 まで）
+
                   if (showForecastButtons) ...<Widget>[
                   const SizedBox(width: 10),
 
@@ -1735,6 +1841,26 @@ class _RaceContentPageState extends ConsumerState<RaceContentPage> with Controll
                     borderRadius: BorderRadius.circular(10),
                     child: InkWell(
                       onTap: () async {
+                        // medium の人には、サーバで計算した候補馬と理由を出す（AI の予想は出さない）
+                        if (_isMediumCourse) {
+                          final (:String kaisuu, :String basho, :String day) = parseKbdParts(
+                            appParamState.selectedScheduleKaisuuBashoDay,
+                          );
+                          OddsFinderDialog(
+                            context: context,
+                            hideRaceOverlay: true,
+                            widget: MediumSelectionAlert(
+                              userId: _loggedInUserId,
+                              date: appParamState.selectedScheduleDate,
+                              kaisuu: kaisuu,
+                              basho: basho,
+                              day: day,
+                              raceNumber: widget.raceNumber,
+                            ),
+                          );
+                          return;
+                        }
+
                         // 取得が終わってから画面を開く（取得前に開くと、空の予想のまま固定される）
                         if (_isOpeningAiForecast) {
                           return;
@@ -1797,10 +1923,44 @@ class _RaceContentPageState extends ConsumerState<RaceContentPage> with Controll
                     color: Colors.transparent,
                     borderRadius: BorderRadius.circular(10),
                     child: InkWell(
-                      onTap: () {
+                      onTap: () async {
                         final List<int> gapHorseNums = _calcOddsGapHorseNums();
 
                         final List<int> upsetPickupHorseNums = _calcUpsetPickupHorseNums();
+
+                        // medium の人には、AI の印の代わりに、サーバで計算した候補馬（A帯・B帯）の印を出す。
+                        //   AI が出した数字（厳選穴レース・3つの指標・馬眼力指数）は出さない。期待数値・断層・波乱馬・過去データの印は今まで通り。
+                        if (_isMediumCourse) {
+                          final MediumSelectionModel? selection = await _fetchMediumSelection();
+                          if (!mounted) {
+                            return;
+                          }
+                          if (selection == null) {
+                            ScaffoldMessenger.maybeOf(
+                              // ignore: use_build_context_synchronously
+                              context,
+                            )?.showSnackBar(const SnackBar(content: Text('発走6分前のオッズがそろうと表示されます')));
+                            return;
+                          }
+                          OddsFinderDialog(
+                            // ignore: use_build_context_synchronously
+                            context: context,
+                            hideRaceOverlay: true,
+                            widget: TotalForecastDisplayAlert(
+                              displayList: sixMinDisplayList,
+                              horseModelMap: horseModelMap,
+                              numToRankMap: numToRankMap,
+                              currentRaceModel: currentRaceModel!,
+                              gapHorseNums: gapHorseNums,
+                              upsetPickupHorseNums: upsetPickupHorseNums,
+                              aiHorseList: const <AiResponseRecommendHorseModel>[],
+                              mediumBandByHorseNo: <int, String>{
+                                for (final MediumSelectionHorseModel h in selection.selected) h.horseNo: h.band,
+                              },
+                            ),
+                          );
+                          return;
+                        }
 
                         OddsFinderDialog(
                           context: context,

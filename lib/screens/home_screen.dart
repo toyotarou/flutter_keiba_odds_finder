@@ -800,6 +800,44 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with ControllersMixin<H
     );
   }
 
+  /// @ANCHOR-20261201-COURSE-EXPIRED  ログイン中の人のコースが使えない状態か（有効期限切れ・期限なし）。
+  ///   利用者の一覧がまだ届いていないときは false（今まで通りレースを出す）。
+  bool get _isCourseInactive {
+    final LoginUserModel? user = appParamState.keepLoginUserMap[widget.loggedInUserId];
+    return user != null && !user.isCourseActive(DateTime.now());
+  }
+
+  /// コースが使えない人に出す案内（文言は仮。振込先などの案内は、あとで足す）。
+  Widget _buildCourseInactiveNotice() {
+    final LoginUserModel? user = appParamState.keepLoginUserMap[widget.loggedInUserId];
+    final String expires = user?.courseExpiresDate ?? '';
+    return Center(
+      child: Container(
+        margin: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.5),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.4)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Text(
+              expires.isEmpty ? 'ご利用の有効期限が設定されていません。' : 'ご利用の有効期限（$expires）が過ぎています。',
+              style: const TextStyle(fontSize: 13, color: Colors.yellowAccent, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 10),
+            const Text(
+              'コースのお申し込み・ご入金を確認したあと、ご利用いただけます。',
+              style: TextStyle(fontSize: 12, color: Colors.white),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   /// 選択中のレースの内容（RaceContentPage）をタブで切り替えて表示する。
   Widget _buildRaceTabSection() {
     if (_raceTabController == null || _raceTabs.isEmpty) {
@@ -934,7 +972,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with ControllersMixin<H
                         const Text('日付を選択してください', style: TextStyle(fontSize: 12, color: Colors.greenAccent)),
                     ],
 
-                    if (_raceTabs.isNotEmpty)
+                    // @ANCHOR-20261201-COURSE-EXPIRED  有効期限が切れた人・期限が入っていない人には、レースの中身の代わりに案内を出す
+                    //   （eternal は期限に関係なく見られる。利用者の一覧がまだ届いていないときは、今まで通り）
+                    if (_raceTabs.isNotEmpty && _isCourseInactive)
+                      Expanded(child: _buildCourseInactiveNotice())
+                    else if (_raceTabs.isNotEmpty)
                       Expanded(child: _buildRaceTabSection())
                     else if (widget.scheduleDateBashoMap[appParamState.selectedScheduleDate] != null)
                       const Text('会場を選択してください', style: TextStyle(fontSize: 12, color: Colors.greenAccent)),

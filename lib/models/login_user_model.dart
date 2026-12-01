@@ -47,6 +47,17 @@ class LoginUserModel {
   /// 有効期限の日付だけ（例 2026-12-31）。空なら空 — 20261201
   String get courseExpiresDate => (courseExpiresAt.length >= 10) ? courseExpiresAt.substring(0, 10) : '';
 
+  /// コースが今使えるか — 20261201
+  ///   eternal は期限に関係なく使える。それ以外は、有効期限が入っていて、まだ過ぎていないときだけ使える
+  ///   （期限が空＝まだ払っていない、も使えない。11/28 に決めたとおり）。
+  bool isCourseActive(DateTime now) {
+    if (displayCourse == 'eternal') {
+      return true;
+    }
+    final DateTime? expiresAt = DateTime.tryParse(courseExpiresAt.replaceFirst(' ', 'T'));
+    return expiresAt != null && !now.isAfter(expiresAt);
+  }
+
   /// 画面に出すコース。DB が空（まだ決めていない）のときは standard と出す — 20261201
   String get displayCourse => course.isEmpty ? 'standard' : course;
 }
