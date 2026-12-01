@@ -91,7 +91,14 @@ class LoginUser extends _$LoginUser {
       _replaceUser(
         id: id,
         change: (LoginUserModel e) =>
-            LoginUserModel(id: e.id, userId: e.userId, isAdmin: isAdmin, isDelete: e.isDelete, course: e.course),
+            LoginUserModel(
+              id: e.id,
+              userId: e.userId,
+              isAdmin: isAdmin,
+              isDelete: e.isDelete,
+              course: e.course,
+              courseExpiresAt: e.courseExpiresAt,
+            ),
       );
     } catch (e) {
       utility.showError('予期せぬエラーが発生しました');
@@ -109,30 +116,48 @@ class LoginUser extends _$LoginUser {
       _replaceUser(
         id: id,
         change: (LoginUserModel e) =>
-            LoginUserModel(id: e.id, userId: e.userId, isAdmin: e.isAdmin, isDelete: isDelete, course: e.course),
+            LoginUserModel(
+              id: e.id,
+              userId: e.userId,
+              isAdmin: e.isAdmin,
+              isDelete: isDelete,
+              course: e.course,
+              courseExpiresAt: e.courseExpiresAt,
+            ),
       );
     } catch (e) {
       utility.showError('予期せぬエラーが発生しました');
     }
   }
 
-  /// @ANCHOR-20261201-COURSE-CHANGE  指定したユーザーのコース（standard / medium / premium）を変更する。
+  /// @ANCHOR-20261201-COURSE-CHANGE  指定したユーザーのコース（standard / medium / premium / eternal）と有効期限を変更する。
+  /// [expiresDate] は YYYY-MM-DD（その日の終わりまで見られる）。空なら期限なし。eternal のときはサーバが期限を触らない。
   /// 変えられたら true。失敗したときはエラーを表示して false。
-  Future<bool> changeCourse({required int id, required String course}) async {
+  Future<bool> changeCourse({required int id, required String course, required String expiresDate}) async {
     final HttpClient client = ref.read(httpClientProvider);
 
     try {
       final Map<String, dynamic> data =
-          (await client.post(path: APIPath.changeCourse, body: <String, dynamic>{'id': id, 'course': course}))
+          (await client.post(
+                path: APIPath.changeCourse,
+                body: <String, dynamic>{'id': id, 'course': course, 'course_expires_at': expiresDate},
+              ))
               as Map<String, dynamic>;
       if (data['success'] == true) {
         // 持っている一覧のコースも変える。
         //   home_screen は、親（main.dart）から渡されるこの一覧で、画面の一覧（AppParam の keepLoginUserMap）を
         //   何度も上書きする。ここを変えないと、ボタンの文字が元のコースに戻ってしまう（12/1 豊田さんの実機）。
+        final String courseExpiresAt = (data['course_expires_at'] as String?) ?? '';
         _replaceUser(
           id: id,
-          change: (LoginUserModel e) =>
-              LoginUserModel(id: e.id, userId: e.userId, isAdmin: e.isAdmin, isDelete: e.isDelete, course: course),
+          change: (LoginUserModel e) => LoginUserModel(
+            id: e.id,
+            userId: e.userId,
+            isAdmin: e.isAdmin,
+            isDelete: e.isDelete,
+            course: course,
+            courseExpiresAt: courseExpiresAt,
+          ),
         );
         return true;
       }

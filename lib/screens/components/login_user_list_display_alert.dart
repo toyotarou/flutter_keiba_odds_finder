@@ -29,6 +29,86 @@ class LoginUserListDisplayAlert extends ConsumerStatefulWidget {
 /// 利用者リストの画面の状態。
 class _LoginUserListDisplayAlertState extends ConsumerState<LoginUserListDisplayAlert>
     with ControllersMixin<LoginUserListDisplayAlert> {
+  /// @ANCHOR-20261201-USER-LIST-FILTER  絞り込み（豊田さん 12/1・おまかせ B）。
+  ///   文字：ユーザーIDが入れた文字で始まる人だけ（前方一致・英字の大文字・小文字は区別しない。12/1 豊田さん「頭一致でいい」）。
+  ///   コース：すべて / standard / medium / premium / eternal / 期限なし（eternal 以外で期限が空の人）。文字と組み合わせて使える。
+  final TextEditingController _filterController = TextEditingController();
+  String _filterText = '';
+  String _courseFilter = 'すべて';
+
+  static const List<String> _courseFilters = <String>['すべて', 'standard', 'medium', 'premium', 'eternal', '期限なし'];
+
+  /// 入力欄の制御を破棄する（閉じたらキーボードも閉じる）。
+  @override
+  void dispose() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    _filterController.dispose();
+    super.dispose();
+  }
+
+  /// 絞り込みの条件に合う利用者か。
+  bool _matchesFilter(LoginUserModel value) {
+    if (_filterText.isNotEmpty && !value.userId.toLowerCase().startsWith(_filterText.toLowerCase())) {
+      return false;
+    }
+    return switch (_courseFilter) {
+      'すべて' => true,
+      '期限なし' => value.displayCourse != 'eternal' && value.courseExpiresDate.isEmpty,
+      _ => value.displayCourse == _courseFilter,
+    };
+  }
+
+  /// 絞り込みの入力欄と、コースの切り替えボタンを表示する。
+  Widget _buildFilter() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        TextField(
+          controller: _filterController,
+          onTapOutside: (PointerDownEvent event) => FocusManager.instance.primaryFocus?.unfocus(),
+          onChanged: (String text) => setState(() => _filterText = text.trim()),
+          decoration: InputDecoration(
+            isDense: true,
+            hintText: 'ユーザーIDで絞り込み（前方一致）',
+            filled: true,
+            border: const OutlineInputBorder(),
+            suffixIcon: _filterText.isEmpty
+                ? null
+                : IconButton(
+                    icon: const Icon(Icons.close, size: 16),
+                    onPressed: () {
+                      _filterController.clear();
+                      setState(() => _filterText = '');
+                    },
+                  ),
+          ),
+          style: const TextStyle(fontSize: 13, color: Colors.white),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 5,
+          runSpacing: 5,
+          children: _courseFilters.map((String f) {
+            final bool selected = f == _courseFilter;
+            return GestureDetector(
+              onTap: () => setState(() => _courseFilter = f),
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 8),
+                decoration: BoxDecoration(
+                  color: selected ? Colors.green[900] : Colors.black.withValues(alpha: 0.5),
+                  borderRadius: BorderRadius.circular(5),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.4)),
+                ),
+                child: Text(f, style: const TextStyle(fontSize: 10)),
+              ),
+            );
+          }).toList(),
+        ),
+        const SizedBox(height: 8),
+      ],
+    );
+  }
+
   /// 利用者リストの画面を組み立てる。
   @override
   Widget build(BuildContext context) {
@@ -44,6 +124,7 @@ class _LoginUserListDisplayAlertState extends ConsumerState<LoginUserListDisplay
               children: <Widget>[
                 const Text('利用者リスト', style: TextStyle(fontSize: 12)),
                 Divider(color: Colors.white.withValues(alpha: 0.4), thickness: 5),
+                _buildFilter(),
                 Expanded(child: displayLoginUserList()),
               ],
             ),
@@ -58,6 +139,11 @@ class _LoginUserListDisplayAlertState extends ConsumerState<LoginUserListDisplay
     final List<Widget> list = <Widget>[];
 
     appParamState.keepLoginUserMap.forEach((String key, LoginUserModel value) {
+      // 絞り込みの条件に合わない人は出さない（20261201）
+      if (!_matchesFilter(value)) {
+        return;
+      }
+
       list.add(
         Container(
           decoration: BoxDecoration(
@@ -113,6 +199,7 @@ class _LoginUserListDisplayAlertState extends ConsumerState<LoginUserListDisplay
                               isAdmin: newIsAdmin,
                               isDelete: value.isDelete,
                               course: value.course,
+                              courseExpiresAt: value.courseExpiresAt,
                             );
 
                             appParamNotifier.setKeepLoginUserMap(map: newMap);
@@ -151,6 +238,7 @@ class _LoginUserListDisplayAlertState extends ConsumerState<LoginUserListDisplay
                               isAdmin: value.isAdmin,
                               isDelete: newIsDelete,
                               course: value.course,
+                              courseExpiresAt: value.courseExpiresAt,
                             );
 
                             appParamNotifier.setKeepLoginUserMap(map: newMap);
@@ -187,6 +275,14 @@ class _LoginUserListDisplayAlertState extends ConsumerState<LoginUserListDisplay
                         child: Center(child: Text(value.displayCourse, style: const TextStyle(fontSize: 8))),
                       ),
                     ),
+
+                    // 有効期限（ボタンの下）。eternal のときは何も出さない。期限が空なら「期限なし」と出す
+                    //   （振込の確かめ漏れにひと目で気づけるように。豊田さん 12/1）
+                    if (value.displayCourse != 'eternal')
+                      Text(
+                        value.courseExpiresDate.isEmpty ? '期限なし' : '〜${value.courseExpiresDate}',
+                        style: const TextStyle(fontSize: 10, color: Colors.white),
+                      ),
                       ],
                     ),
                   ],
@@ -201,61 +297,115 @@ class _LoginUserListDisplayAlertState extends ConsumerState<LoginUserListDisplay
     return SingleChildScrollView(child: Column(children: list));
   }
 
-  /// @ANCHOR-20261201-COURSE-CHANGE  コースを選ぶ小さいダイアログを開く。今のコースのラジオボタンが選ばれた状態で出る。
-  ///   ラジオボタンを押したら、サーバ（DB の course）を変えて、画面の一覧も変えて、ダイアログを閉じる。
+  /// @ANCHOR-20261201-COURSE-CHANGE  コースと有効期限を変えるダイアログを開く。今のコース・期限が選ばれた状態で出る。
+  ///   ラジオボタンとカレンダーで選んで「決定」を押したら、サーバ（DB の course・course_expires_at）を変えて、画面の一覧も変えて閉じる。
   Future<void> _openCourseDialog(LoginUserModel value) async {
     await OddsFinderDialog(
       context: context,
-      paddingTop: context.screenSize.height * 0.25,
-      paddingBottom: context.screenSize.height * 0.25,
-      widget: Builder(
-        builder: (BuildContext dialogContext) => Scaffold(
-          backgroundColor: Colors.transparent,
-          body: SafeArea(
-            child: DefaultTextStyle(
-              style: const TextStyle(color: Colors.white),
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text('コースの変更（${value.userId}）', style: const TextStyle(fontSize: 12)),
-                    Divider(color: Colors.white.withValues(alpha: 0.4), thickness: 5),
-                    Expanded(
-                      child: SingleChildScrollView(
-                        child: RadioGroup<String>(
-                          // DB が空（まだ決めていない）ときも、standard が選ばれている形で出す（空欄＝standard。12/1 豊田さん）
-                          groupValue: value.displayCourse,
-                          onChanged: (String? course) async {
-                            if (course == null || course == value.course) {
-                              Navigator.of(dialogContext).pop();
-                              return;
-                            }
+      paddingTop: context.screenSize.height * 0.05,
+      paddingBottom: context.screenSize.height * 0.05,
+      widget: _CourseEditDialog(
+        user: value,
+        onDecide: (String course, String expiresDate) async {
+          final bool ok = await loginUserNotifier.changeCourse(id: value.id, course: course, expiresDate: expiresDate);
 
-                            final bool ok = await loginUserNotifier.changeCourse(id: value.id, course: course);
+          if (ok) {
+            final Map<String, LoginUserModel> newMap = Map<String, LoginUserModel>.from(appParamState.keepLoginUserMap);
 
-                            if (ok) {
-                              final Map<String, LoginUserModel> newMap = Map<String, LoginUserModel>.from(
-                                appParamState.keepLoginUserMap,
-                              );
+            // 期限はサーバと同じ決まりで作る（eternal は期限を触らない・空は期限なし・日付はその日の 23:59:59 まで）
+            newMap[value.userId] = LoginUserModel(
+              id: value.id,
+              userId: value.userId,
+              isAdmin: value.isAdmin,
+              isDelete: value.isDelete,
+              course: course,
+              courseExpiresAt: (course == 'eternal')
+                  ? value.courseExpiresAt
+                  : (expiresDate.isEmpty ? '' : '$expiresDate 23:59:59'),
+            );
 
-                              newMap[value.userId] = LoginUserModel(
-                                id: value.id,
-                                userId: value.userId,
-                                isAdmin: value.isAdmin,
-                                isDelete: value.isDelete,
-                                course: course,
-                              );
+            appParamNotifier.setKeepLoginUserMap(map: newMap);
+          }
 
-                              appParamNotifier.setKeepLoginUserMap(map: newMap);
-                            }
+          return ok;
+        },
+      ),
+    );
+  }
+}
 
-                            if (dialogContext.mounted) {
-                              Navigator.of(dialogContext).pop();
+/// @ANCHOR-20261201-COURSE-CHANGE  コースと有効期限を変えるダイアログの中身。
+///   ラジオボタンで選んでも閉じない。コースと期限を選んでから「決定」で両方を保存する（おまかせ B。豊田さん 12/1）。
+///   期限は選んだ日の終わり（23:59:59）まで。eternal のときは期限の欄を出さない（期限に関係なく見られるため）。
+class _CourseEditDialog extends StatefulWidget {
+  const _CourseEditDialog({required this.user, required this.onDecide});
+
+  final LoginUserModel user;
+
+  /// 「決定」で呼ぶ。コースと期限（YYYY-MM-DD・空なら期限なし）を渡す。保存できたら true。
+  final Future<bool> Function(String course, String expiresDate) onDecide;
+
+  @override
+  State<_CourseEditDialog> createState() => _CourseEditDialogState();
+}
+
+/// コースと有効期限を変えるダイアログの状態。
+class _CourseEditDialogState extends State<_CourseEditDialog> {
+  late String _course = widget.user.displayCourse;
+  late DateTime? _expiresDate = DateTime.tryParse(widget.user.courseExpiresDate);
+  bool _sending = false;
+
+  /// 日付を YYYY-MM-DD にする。
+  String _format(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  /// 「決定」：サーバに送って、保存できたら閉じる。
+  Future<void> _decide() async {
+    setState(() => _sending = true);
+    final bool ok = await widget.onDecide(_course, (_expiresDate == null) ? '' : _format(_expiresDate!));
+    if (!mounted) {
+      return;
+    }
+    if (ok) {
+      Navigator.of(context).pop();
+    } else {
+      setState(() => _sending = false);
+    }
+  }
+
+  /// ダイアログの中身を組み立てる。
+  @override
+  Widget build(BuildContext context) {
+    final DateTime today = DateTime.now();
+    final DateTime initial = _expiresDate ?? today;
+
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: SafeArea(
+        child: DefaultTextStyle(
+          style: const TextStyle(color: Colors.white),
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text('コースの変更（${widget.user.userId}）', style: const TextStyle(fontSize: 12)),
+                Divider(color: Colors.white.withValues(alpha: 0.4), thickness: 5),
+                Expanded(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        RadioGroup<String>(
+                          // DB が空（まだ決めていない）ときも、standard が選ばれている形で出す（空欄＝standard）
+                          groupValue: _course,
+                          onChanged: (String? course) {
+                            if (course != null) {
+                              setState(() => _course = course);
                             }
                           },
                           child: Column(
-                            children: <String>['standard', 'medium', 'premium', 'eternal'].map((String course) {   // eternal：永遠の premium（20261201 豊田さん）
+                            children: <String>['standard', 'medium', 'premium', 'eternal'].map((String course) {
                               return RadioListTile<String>(
                                 value: course,
                                 dense: true,
@@ -265,11 +415,38 @@ class _LoginUserListDisplayAlertState extends ConsumerState<LoginUserListDisplay
                             }).toList(),
                           ),
                         ),
-                      ),
+
+                        if (_course != 'eternal') ...<Widget>[
+                          const SizedBox(height: 10),
+                          Text(
+                            '有効期限：${(_expiresDate == null) ? 'なし' : '${_format(_expiresDate!)} まで'}',
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                          CalendarDatePicker(
+                            // 期限の日が変わったら作り直す（選んだ日の月を出すため）
+                            key: ValueKey<String>((_expiresDate == null) ? 'none' : _format(_expiresDate!)),
+                            initialDate: initial,
+                            firstDate: DateTime(2020),
+                            lastDate: DateTime(2100),
+                            onDateChanged: (DateTime d) => setState(() => _expiresDate = d),
+                          ),
+                        ],
+
+                        const SizedBox(height: 10),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: _sending
+                              ? const Padding(
+                                  padding: EdgeInsets.all(8),
+                                  child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+                                )
+                              : ElevatedButton(onPressed: _decide, child: const Text('決定')),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
-              ),
+              ],
             ),
           ),
         ),
