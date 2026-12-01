@@ -882,18 +882,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with ControllersMixin<H
                                 Container(
                                   padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 10),
                                   decoration: BoxDecoration(
-                                    color: raceRankColor(
-                                      switch (appParamState.keepLoginUserMap[widget.loggedInUserId]!.course) {
-                                        'premium' => 1,
-                                        'medium' => 2,
-                                        _ => 3,
-                                      },
-                                    ),
+                                    // eternal＝赤系・premium＝1着・medium＝2着・standard＝3着（functions.dart の courseColor。利用者リストと同じ色）
+                                    color: courseColor(appParamState.keepLoginUserMap[widget.loggedInUserId]!.displayCourse),
                                     borderRadius: BorderRadius.circular(12),
                                     border: Border.all(color: Colors.white.withValues(alpha: 0.4)),
                                   ),
                                   child: Text(
-                                    appParamState.keepLoginUserMap[widget.loggedInUserId]!.course,
+                                    appParamState.keepLoginUserMap[widget.loggedInUserId]!.displayCourse,
                                     style: const TextStyle(fontSize: 12, color: Colors.white),
                                   ),
                                 ),

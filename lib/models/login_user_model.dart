@@ -13,7 +13,7 @@ class LoginUserModel {
     required this.userId,
     required this.isAdmin,
     required this.isDelete,
-    this.course = 'standard',
+    this.course = '',
   });
 
   factory LoginUserModel.fromJson(Map<String, dynamic> json) {
@@ -22,8 +22,8 @@ class LoginUserModel {
       userId: (json['user_id'] as String?) ?? '',
       isAdmin: (json['is_admin'] as int?) ?? 0,
       isDelete: (json['is_delete'] as int?) ?? 0,
-      // 20261201 コース（3分け）。DB が空（まだ決めていない）のときは standard として扱う
-      course: ((json['course'] as String?) ?? '').isEmpty ? 'standard' : json['course'] as String,
+      // 20261201 コース。DB の値そのまま（空＝まだ決めていない）。画面に出すときは displayCourse を使う
+      course: (json['course'] as String?) ?? '',
     );
   }
 
@@ -35,6 +35,9 @@ class LoginUserModel {
   final int isAdmin;
   /// 削除フラグ
   final int isDelete;
-  /// コース（standard / medium / premium）— 20261201
+  /// コース（standard / medium / premium / eternal）。DB の値そのまま（空＝まだ決めていない）— 20261201
   final String course;
+
+  /// 画面に出すコース。DB が空（まだ決めていない）のときは standard と出す — 20261201
+  String get displayCourse => course.isEmpty ? 'standard' : course;
 }

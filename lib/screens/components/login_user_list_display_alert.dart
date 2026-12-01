@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../controllers/controllers_mixin.dart';
 import '../../extensions/extensions.dart';
 import '../../models/login_user_model.dart';
+import '../../utility/functions.dart';
 import '../parts/error_confirm_dialog.dart';
 import '../parts/odds_finder_dialog.dart';
 
@@ -178,11 +179,12 @@ class _LoginUserListDisplayAlertState extends ConsumerState<LoginUserListDisplay
                         margin: const EdgeInsets.symmetric(horizontal: 5),
                         padding: const EdgeInsets.all(2),
                         decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.5),
+                          // color: Colors.black.withValues(alpha: 0.5),   // 旧（20261201 午後まで）
+                          color: courseColor(value.displayCourse),   // コースの色（ホーム画面右上の枠と同じ。豊田さん 12/1）
                           borderRadius: BorderRadius.circular(5),
                           border: Border.all(color: Colors.white.withValues(alpha: 0.4)),
                         ),
-                        child: Center(child: Text(value.course, style: const TextStyle(fontSize: 8))),
+                        child: Center(child: Text(value.displayCourse, style: const TextStyle(fontSize: 8))),
                       ),
                     ),
                       ],
@@ -222,7 +224,8 @@ class _LoginUserListDisplayAlertState extends ConsumerState<LoginUserListDisplay
                     Expanded(
                       child: SingleChildScrollView(
                         child: RadioGroup<String>(
-                          groupValue: value.course,
+                          // DB が空（まだ決めていない）ときも、standard が選ばれている形で出す（空欄＝standard。12/1 豊田さん）
+                          groupValue: value.displayCourse,
                           onChanged: (String? course) async {
                             if (course == null || course == value.course) {
                               Navigator.of(dialogContext).pop();
@@ -252,7 +255,7 @@ class _LoginUserListDisplayAlertState extends ConsumerState<LoginUserListDisplay
                             }
                           },
                           child: Column(
-                            children: <String>['standard', 'medium', 'premium'].map((String course) {
+                            children: <String>['standard', 'medium', 'premium', 'eternal'].map((String course) {   // eternal：永遠の premium（20261201 豊田さん）
                               return RadioListTile<String>(
                                 value: course,
                                 dense: true,
