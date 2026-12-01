@@ -96,6 +96,13 @@ class _RaceContentPageState extends ConsumerState<RaceContentPage> with Controll
   String _aiPickupHorse = '';
   Map<int, double?> _baganrikiIndexMap = <int, double?>{};
 
+  // /// 20261201 standard の黄色の箱で、「強化スコア」を出しているか（false なら「期待数値」）。ボタンで切り替える（豊田さん）
+  // bool _showCalibratedYellow = false;   // 旧（20261201 18:06 まで）
+
+  /// 20261201 standard の黄色の箱に出すもの：'expected'＝期待数値、'calibrated'＝強化スコア、'none'＝出さない。
+  ///   「過去データからの分析」の横の2つのボタンで切り替える。選んでいるボタンをもう一度押すと箱を閉じる（豊田さん）
+  String _standardYellowView = 'expected';
+
   // 払戻データ（t_horse_odds_finder_race_result_payout）が存在するか。払戻金ボタンの表示判定に使う。
   bool _hasPayout = false;
   List<AiResponseRecommendHorseModel> _totalForecastAiHorseList = <AiResponseRecommendHorseModel>[];
@@ -1599,7 +1606,9 @@ class _RaceContentPageState extends ConsumerState<RaceContentPage> with Controll
                     ],
                   ),
                 ),
-                if (_baganrikiIndexMap[element.num] != null) ...<Widget>[
+                // 20261201 馬眼力指数は premium・eternal の人だけに出す（よっしーさん 12/1 指摘 002：スタンダード・ミディアムでは使わない・出さない）
+                // if (_baganrikiIndexMap[element.num] != null) ...<Widget>[
+                if (_isPremiumCourse && _baganrikiIndexMap[element.num] != null) ...<Widget>[
                   Positioned(
                     right: 15,
                     top: 0,
@@ -1833,6 +1842,17 @@ class _RaceContentPageState extends ConsumerState<RaceContentPage> with Controll
                   //   ),
                   // ],   // 旧（20261201 14:10 まで）
 
+                  // @ANCHOR-20261201-CALIBRATED-YELLOW  standard の人だけ、「期待数値」「強化スコア」のボタンをこの行に並べる
+                  //   （箱の上にボタンの段を作ると高さを取りすぎるため。豊田さん 12/1）
+                  if (!_isPremiumCourse && !_isMediumCourse) ...<Widget>[
+                    const SizedBox(width: 10),
+                    _buildStandardYellowButton(label: '期待数値', view: 'expected'),
+                    if (calcCalibratedYellowList(sixMinDisplayList).isNotEmpty) ...<Widget>[
+                      const SizedBox(width: 10),
+                      _buildStandardYellowButton(label: '強化スコア', view: 'calibrated'),
+                    ],
+                  ],
+
                   if (showForecastButtons) ...<Widget>[
                   const SizedBox(width: 10),
 
@@ -2021,7 +2041,11 @@ class _RaceContentPageState extends ConsumerState<RaceContentPage> with Controll
 
             // @ANCHOR-20261201-STANDARD-EXPECTED  standard の人だけに、期待数値の上位の馬を横に並べて出す（豊田さん 12/1）
             //   予想総括と同じ計算（6分前のオッズ。まだ無いときは今のオッズ）。頭数に応じて4・5・6頭。
-            if (!_isPremiumCourse && !_isMediumCourse) _buildExpectedValueBox(displayList: sixMinDisplayList),
+            // if (!_isPremiumCourse && !_isMediumCourse) _buildExpectedValueBox(displayList: sixMinDisplayList),
+            // if (!_isPremiumCourse && !_isMediumCourse) _buildCalibratedYellowBox(displayList: sixMinDisplayList),
+            // @ANCHOR-20261201-CALIBRATED-YELLOW  20261201 2つの箱を縦に並べると高さを取りすぎるので、
+            //   「期待数値」「強化スコア（1〜6番人気）」のボタンで1つの箱の中身を切り替える（豊田さん）
+            if (!_isPremiumCourse && !_isMediumCourse) _buildStandardYellowSection(displayList: sixMinDisplayList),
 
             SizedBox(height: 40, child: _displayRaceMinutesRow()),
 
@@ -2042,7 +2066,8 @@ class _RaceContentPageState extends ConsumerState<RaceContentPage> with Controll
   /// 表示中のレースの、人気順別オッズ中央値。無ければ null。
   /// 20261201 standard のレース画面の「期待数値」の箱。期待数値の高い順に、馬番・オッズ・人気順・期待数値の札を横に並べる。（豊田さん）
   ///   中央値のデータかオッズがまだ無いときは、何も出さない。
-  Widget _buildExpectedValueBox({required List<OddsModel> displayList}) {
+  ///   20261201 [header] を渡すと、見出しの文字の代わりにそれを出す（切り替えボタン）。
+  Widget _buildExpectedValueBox({required List<OddsModel> displayList, Widget? header}) {
     final PopularityRankOddsMedianModel? medianModel = _makeMedianList();
     if (medianModel == null || displayList.isEmpty) {
       return const SizedBox.shrink();
@@ -2058,7 +2083,7 @@ class _RaceContentPageState extends ConsumerState<RaceContentPage> with Controll
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const Text('期待数値', style: TextStyle(fontSize: 10, color: Colors.yellowAccent)),
+          header ?? const Text('期待数値', style: TextStyle(fontSize: 10, color: Colors.yellowAccent)),
           const SizedBox(height: 3),
           Container(
             width: double.infinity,
@@ -2082,16 +2107,94 @@ class _RaceContentPageState extends ConsumerState<RaceContentPage> with Controll
     );
   }
 
+  /// 20261201 standard の黄色の箱。「過去データからの分析」の横のボタンで選んだ方（期待数値・強化スコア）を出す（豊田さん）。
+  ///   強化スコアは14〜18頭立てで6頭そろったときだけ。出せないレースで強化スコアが選ばれていたら、期待数値を出す。
+  ///   見出しの文字は出さない（ボタンで分かるので、高さを節約する）。
+  Widget _buildStandardYellowSection({required List<OddsModel> displayList}) {
+    if (_standardYellowView == 'none') {
+      return const SizedBox.shrink();
+    }
+    final bool hasCalibrated = calcCalibratedYellowList(displayList).isNotEmpty;
+    return (_standardYellowView == 'calibrated' && hasCalibrated)
+        ? _buildCalibratedYellowBox(displayList: displayList, header: const SizedBox.shrink())
+        : _buildExpectedValueBox(displayList: displayList, header: const SizedBox.shrink());
+  }
+
+  /// 20261201 standard の黄色の箱を切り替えるボタン（「過去データからの分析」と同じ形。選んでいる方は塗る）。
+  ///   選んでいるボタンをもう一度押すと箱を閉じる（豊田さん）。
+  Widget _buildStandardYellowButton({required String label, required String view}) {
+    final bool selected = _standardYellowView == view;
+    return GestureDetector(
+      onTap: () => setState(() => _standardYellowView = selected ? 'none' : view),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 10),
+        decoration: BoxDecoration(
+          color: selected ? Colors.yellowAccent.withValues(alpha: 0.3) : Colors.transparent,
+          border: Border.all(color: Colors.yellowAccent),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Text(label, style: const TextStyle(fontSize: 10, color: Colors.yellowAccent, fontWeight: FontWeight.bold)),
+      ),
+    );
+  }
+
+  /// @ANCHOR-20261201-CALIBRATED-YELLOW  standard のレース画面の「強化スコア（1〜6番人気）」の箱。
+  ///   14〜18頭立てで、1〜6番人気の6頭すべてに単勝がそろったときだけ出す。6頭の中の順位の順に、
+  ///   馬番・オッズ・人気順・強化スコアの札を並べる。右下の丸は6頭の中の順位（同点は同じ順位）。（よっしーさん 12/1 指摘 002）
+  ///   20261201 [header] を渡すと、見出しの文字の代わりにそれを出す（切り替えボタン）。
+  Widget _buildCalibratedYellowBox({required List<OddsModel> displayList, Widget? header}) {
+    final List<({int horseNo, String odds, int popularityRank, double score, int bandRank})> list =
+        calcCalibratedYellowList(displayList);
+    if (list.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(left: 10, right: 10, bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          header ?? const Text('強化スコア（1〜6番人気）', style: TextStyle(fontSize: 10, color: Colors.yellowAccent)),
+          const SizedBox(height: 3),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              border: Border.all(color: Colors.yellowAccent.withValues(alpha: 0.5)),
+              borderRadius: BorderRadius.circular(4),
+            ),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: <Widget>[
+                  for (final ({int horseNo, String odds, int popularityRank, double score, int bandRank}) e in list)
+                    _buildExpectedValueCard(
+                      order: e.bandRank,
+                      item: (horseNo: e.horseNo, odds: e.odds, popularityRank: e.popularityRank, score: e.score),
+                      valueLabel: '強化スコア',
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   /// 20261201 期待数値の札1枚（馬番・オッズ・人気順・期待数値）。右下の丸は期待数値の順位。（豊田さん）
+  /// 20261201 [valueLabel] で4行目の名前を変えられる（強化スコアの札にも使う）。
   Widget _buildExpectedValueCard({
     required int order,
     required ({int horseNo, String odds, int popularityRank, double score}) item,
+    String valueLabel = '期待数値',
   }) {
     Widget line(String label, String value) {
       return Row(
         children: <Widget>[
           // 20261201 文字を黄色に（豊田さん）
-          SizedBox(width: 48, child: Text(label, style: const TextStyle(fontSize: 10, color: Colors.yellowAccent))),
+          // 20261201 「強化スコア」が入るように幅を 48 → 56 に（豊田さん）
+          SizedBox(width: 56, child: Text(label, style: const TextStyle(fontSize: 10, color: Colors.yellowAccent))),
           SizedBox(
             width: 34,
             child: Text(value, textAlign: TextAlign.right, style: const TextStyle(fontSize: 10, color: Colors.yellowAccent)),
@@ -2119,7 +2222,7 @@ class _RaceContentPageState extends ConsumerState<RaceContentPage> with Controll
                 line('馬番', '${item.horseNo}'),
                 line('オッズ', item.odds),
                 line('人気順', '${item.popularityRank}'),
-                line('期待数値', item.score.toStringAsFixed(2)),
+                line(valueLabel, item.score.toStringAsFixed(2)),
               ],
             ),
           ),

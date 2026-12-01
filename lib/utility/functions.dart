@@ -6,6 +6,8 @@
 // 最終更新日   : 2026-11-17
 // =============================================================================
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -986,6 +988,94 @@ List<({int horseNo, String odds, int popularityRank, double score})> calcExpecte
         b.score.compareTo(a.score),
   );
   return scored.take(pickupCount).toList();
+}
+
+// =============================================================================
+// @ANCHOR-20261201-CALIBRATED-YELLOW  強化版の黄色（強化スコア・CAL_3IN_14_18）（よっしーさん 12/1 指摘 002・スタンダード v2.3.3）
+//   14〜18頭立ての1〜6番人気だけ。固定表（人気別の「発走6分前」単勝中央値 M・3着内率 p）と β で、今回の単勝 O から点数 C を出す。
+//     k ＝ (M / O)^β、C ＝ 100 × p × k / (1 − p ＋ p × k)
+//   検算：4番人気 O＝8.3 → 29.12点、5番人気 O＝9.7 → 23.82点（指摘の例と一致）。
+//   今までの「期待数値」（画面の比）とは尺度が違うので、比べない・混ぜない。13頭以下・19頭以上は出さない。
+// =============================================================================
+
+/// 強化スコアの計算途中の1頭分（並べ替え用）。
+typedef _CalibratedRow = ({int horseNo, String odds, int popularityRank, double score, double logit, double median, double oddsValue, double placeRate});
+
+/// 強化スコアの係数（2026年9月26・27日、14〜18頭立て25レース・391頭から固定した版）。
+const double _calibratedYellowBeta = 1.102903301455;
+
+/// 強化スコアの固定表（人気 → M＝発走6分前の単勝中央値、p＝3着内率）。
+const Map<int, ({double median, double placeRate})> _calibratedYellowTable = <int, ({double median, double placeRate})>{
+  1: (median: 3.20, placeRate: 31 / 52),
+  2: (median: 4.60, placeRate: 21 / 52),
+  3: (median: 6.30, placeRate: 19 / 52),
+  4: (median: 8.40, placeRate: 15 / 52),
+  5: (median: 10.90, placeRate: 11 / 51),
+  6: (median: 14.30, placeRate: 11 / 51),
+};
+
+/// 強化スコアを出す。[displayList] はオッズの低い順（人気順）の全出走馬。
+///   14〜18頭立てで、1〜6番人気の6頭すべてに 1.0倍以上の単勝がそろったときだけ、6頭を「6頭の中の順位」の順に返す。
+///   bandRank は同点なら同じ順位（例：2位が2頭なら次は4位）。そろわないときは空。
+List<({int horseNo, String odds, int popularityRank, double score, int bandRank})> calcCalibratedYellowList(
+  List<OddsModel> displayList,
+) {
+  final int headCount = displayList.length;
+  if (headCount < 14 || headCount > 18) {
+    return <({int horseNo, String odds, int popularityRank, double score, int bandRank})>[];
+  }
+
+  final List<_CalibratedRow> rows = <_CalibratedRow>[];
+  for (int rank = 1; rank <= 6; rank++) {
+    final OddsModel horse = displayList[rank - 1];
+    final double odds = double.tryParse(horse.odds) ?? 0;
+    if (odds < 1.0) {
+      // 6頭のうち1頭でも単勝が無ければ、6頭とも出さない（仕様：A帯は6頭そろうか、全部保留）
+      return <({int horseNo, String odds, int popularityRank, double score, int bandRank})>[];
+    }
+    final ({double median, double placeRate}) table = _calibratedYellowTable[rank]!;
+    final double k = math.pow(table.median / odds, _calibratedYellowBeta).toDouble();
+    final double p = table.placeRate;
+    final double score = 100 * p * k / (1 - p + p * k);
+    // 順位は丸める前の値で決める（log(p/(1−p)) ＋ β×log(M/O) は score と同じ並びになる）
+    final double logit = math.log(p / (1 - p)) + _calibratedYellowBeta * math.log(table.median / odds);
+    rows.add((
+      horseNo: horse.num,
+      odds: horse.odds,
+      popularityRank: rank,
+      score: score,
+      logit: logit,
+      median: table.median,
+      oddsValue: odds,
+      placeRate: p,
+    ));
+  }
+
+  // 2頭の大小（正なら a が上）。同じ p の2頭は M×O の交差積で比べる（例：5・6番人気がどちらも M/O＝1/3 なら同点）。
+  int compareRows(_CalibratedRow a, _CalibratedRow b) {
+    if (a.placeRate == b.placeRate) {
+      final double diff = a.median * b.oddsValue - b.median * a.oddsValue;
+      return diff.abs() < 1e-9 ? 0 : (diff > 0 ? 1 : -1);
+    }
+    return a.logit.compareTo(b.logit);
+  }
+
+  rows.sort((_CalibratedRow a, _CalibratedRow b) => compareRows(b, a));
+
+  final List<({int horseNo, String odds, int popularityRank, double score, int bandRank})> result =
+      <({int horseNo, String odds, int popularityRank, double score, int bandRank})>[];
+  for (int i = 0; i < rows.length; i++) {
+    final bool sameAsPrevious = i > 0 && compareRows(rows[i], rows[i - 1]) == 0;
+    final int bandRank = sameAsPrevious ? result[i - 1].bandRank : i + 1;
+    result.add((
+      horseNo: rows[i].horseNo,
+      odds: rows[i].odds,
+      popularityRank: rows[i].popularityRank,
+      score: rows[i].score,
+      bandRank: bandRank,
+    ));
+  }
+  return result;
 }
 
 // =============================================================================

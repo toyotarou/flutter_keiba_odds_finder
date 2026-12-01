@@ -231,8 +231,18 @@ class _MemberNumberAlertState extends ConsumerState<MemberNumberAlert> {
           const Text('まだありません', style: TextStyle(fontSize: 12, color: Colors.white54))
         else if (_filteredMembers.isEmpty)
           const Text('当てはまる会員番号はありません', style: TextStyle(fontSize: 12, color: Colors.white54))
+        // 20261201 一覧全体を1つの半透明の黒で囲む（利用者リストと同じ囲み方。豊田さん）
         else
-          ..._filteredMembers.map(_buildMemberRow),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: 0.5),
+              borderRadius: BorderRadius.circular(5),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
+            ),
+            child: Column(children: _filteredMembers.map(_buildMemberRow).toList()),
+          ),
       ],
     );
   }
@@ -316,11 +326,12 @@ class _MemberNumberAlertState extends ConsumerState<MemberNumberAlert> {
     //     border: Border(bottom: BorderSide(color: Colors.white.withValues(alpha: 0.3))),
     //   ),
     //   padding: const EdgeInsets.symmetric(vertical: 8),   // 旧（20261201 11:28 まで）
-    // 1件ずつ黒い背景で囲む（ダイアログの中で後ろが透けて見にくいため。terms_alert.dart と同じ囲み方。12/1 豊田さん）
+    // 20261201 黒の囲みは一覧全体に1つだけにしたので、1件ずつは下線で区切る（豊田さん）
     return Container(
-      margin: const EdgeInsets.all(3),
-      padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.5)),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: Colors.white.withValues(alpha: 0.3))),
+      ),
+      padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         children: <Widget>[
           Expanded(
