@@ -1103,8 +1103,15 @@ class _AdminPasswordFormState extends State<_AdminPasswordForm> {
   /// パスワードの入力欄と「決定」ボタンを組み立てる。
   @override
   Widget build(BuildContext context) {
+    // 20261201 後ろの画面の文字が透けて読みにくいので、コースの変更ダイアログと同じ半透明の黒で囲む（豊田さん）
+    // return Material(
+    //   color: Colors.transparent,
     return Material(
-      color: Colors.transparent,
+      color: Colors.black.withValues(alpha: 0.5),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(5),
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.3)),
+      ),
       // 20261201 キーボードで高さが足りなくなっても、はみ出さずにスクロールできるようにする（豊田さんの実機）
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(20),

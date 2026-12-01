@@ -122,10 +122,27 @@ class _LoginUserListDisplayAlertState extends ConsumerState<LoginUserListDisplay
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
+                // 20261201 見出しと太線は、半透明の黒の外（上）に出す（豊田さん）
                 const Text('利用者リスト', style: TextStyle(fontSize: 12)),
                 Divider(color: Colors.white.withValues(alpha: 0.4), thickness: 5),
-                _buildFilter(),
-                Expanded(child: displayLoginUserList()),
+                // 20261201 後ろの画面の文字が透けて読みにくいので、コースの変更ダイアログと同じ半透明の黒で中身を囲む（豊田さん）
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.5),
+                      borderRadius: BorderRadius.circular(5),
+                      border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        _buildFilter(),
+                        Expanded(child: displayLoginUserList()),
+                      ],
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
