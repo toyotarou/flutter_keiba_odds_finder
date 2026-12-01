@@ -952,3 +952,37 @@ String mediumNotReadyMessage({required String date, required String startTime}) 
   }
   return '発走6分前のオッズがそろうと表示されます。';
 }
+
+/// 20261201 出走頭数に応じた、期待数値の上位として強調する頭数（8頭以下は4頭、9〜13頭は5頭、14頭以上は6頭）。（豊田さん）
+int expectedPickupCount(int headCount) => headCount <= 8
+    ? 4
+    : headCount <= 13
+    ? 5
+    : 6;
+
+/// 20261201 standard のレース画面の「期待数値」の箱に出す馬を、期待数値の高い順に返す。（豊田さん）
+///   [displayList] はオッズの低い順（人気順）。人気順 ＝ 並びの位置（1始まり）。
+///   期待数値 ＝ 同じ人気順の過去中央値オッズ ÷ その馬の単勝オッズ（予想総括と同じ計算）。計算できない馬は入れない。
+List<({int horseNo, String odds, int popularityRank, double score})> calcExpectedPickupList(
+  List<OddsModel> displayList,
+  PopularityRankOddsMedianModel medianModel,
+  int pickupCount,
+) {
+  final List<({int horseNo, String odds, int popularityRank, double score})> scored =
+      <({int horseNo, String odds, int popularityRank, double score})>[];
+  for (int i = 0; i < displayList.length; i++) {
+    final OddsModel horse = displayList[i];
+    final double oddsVal = double.tryParse(horse.odds) ?? 0;
+    final double median = double.tryParse(medianByRank(medianModel, i + 1)) ?? 0;
+    if (oddsVal <= 0 || median <= 0) {
+      continue;
+    }
+    scored.add((horseNo: horse.num, odds: horse.odds, popularityRank: i + 1, score: median / oddsVal));
+  }
+  scored.sort(
+    (({int horseNo, String odds, int popularityRank, double score}) a,
+            ({int horseNo, String odds, int popularityRank, double score}) b) =>
+        b.score.compareTo(a.score),
+  );
+  return scored.take(pickupCount).toList();
+}

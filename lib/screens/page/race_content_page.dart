@@ -2019,6 +2019,10 @@ class _RaceContentPageState extends ConsumerState<RaceContentPage> with Controll
               const SizedBox(height: 10),
             ],
 
+            // @ANCHOR-20261201-STANDARD-EXPECTED  standard の人だけに、期待数値の上位の馬を横に並べて出す（豊田さん 12/1）
+            //   予想総括と同じ計算（6分前のオッズ。まだ無いときは今のオッズ）。頭数に応じて4・5・6頭。
+            if (!_isPremiumCourse && !_isMediumCourse) _buildExpectedValueBox(displayList: sixMinDisplayList),
+
             SizedBox(height: 40, child: _displayRaceMinutesRow()),
 
             const SizedBox(height: 5),
@@ -2036,6 +2040,113 @@ class _RaceContentPageState extends ConsumerState<RaceContentPage> with Controll
   }
 
   /// 表示中のレースの、人気順別オッズ中央値。無ければ null。
+  /// 20261201 standard のレース画面の「期待数値」の箱。期待数値の高い順に、馬番・オッズ・人気順・期待数値の札を横に並べる。（豊田さん）
+  ///   中央値のデータかオッズがまだ無いときは、何も出さない。
+  Widget _buildExpectedValueBox({required List<OddsModel> displayList}) {
+    final PopularityRankOddsMedianModel? medianModel = _makeMedianList();
+    if (medianModel == null || displayList.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    final List<({int horseNo, String odds, int popularityRank, double score})> pickupList =
+        calcExpectedPickupList(displayList, medianModel, expectedPickupCount(displayList.length));
+    if (pickupList.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(left: 10, right: 10, bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          const Text('期待数値', style: TextStyle(fontSize: 10, color: Colors.yellowAccent)),
+          const SizedBox(height: 3),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              border: Border.all(color: Colors.yellowAccent.withValues(alpha: 0.5)),
+              borderRadius: BorderRadius.circular(4),
+            ),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: <Widget>[
+                  for (int i = 0; i < pickupList.length; i++)
+                    _buildExpectedValueCard(order: i + 1, item: pickupList[i]),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 20261201 期待数値の札1枚（馬番・オッズ・人気順・期待数値）。右下の丸は期待数値の順位。（豊田さん）
+  Widget _buildExpectedValueCard({
+    required int order,
+    required ({int horseNo, String odds, int popularityRank, double score}) item,
+  }) {
+    Widget line(String label, String value) {
+      return Row(
+        children: <Widget>[
+          // 20261201 文字を黄色に（豊田さん）
+          SizedBox(width: 48, child: Text(label, style: const TextStyle(fontSize: 10, color: Colors.yellowAccent))),
+          SizedBox(
+            width: 34,
+            child: Text(value, textAlign: TextAlign.right, style: const TextStyle(fontSize: 10, color: Colors.yellowAccent)),
+          ),
+        ],
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(right: 12, bottom: 10),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: <Widget>[
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: 0.3),
+              // 20261201 札の枠線も黄色に（豊田さん）
+              border: Border.all(color: Colors.yellowAccent.withValues(alpha: 0.6)),
+              borderRadius: BorderRadius.circular(3),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                line('馬番', '${item.horseNo}'),
+                line('オッズ', item.odds),
+                line('人気順', '${item.popularityRank}'),
+                line('期待数値', item.score.toStringAsFixed(2)),
+              ],
+            ),
+          ),
+          Positioned(
+            right: -8,
+            bottom: -8,
+            child: Container(
+              width: 20,
+              height: 20,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                // 20261201 丸も黄色に。中の数字は黒（豊田さん）
+                color: Colors.yellowAccent,
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.black87),
+              ),
+              child: Text(
+                '$order',
+                style: const TextStyle(fontSize: 10, color: Colors.black, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   PopularityRankOddsMedianModel? _makeMedianList() {
     final List<PopularityRankOddsMedianModel> popularityRankOddsMedianModelList =
         appParamState.keepPopularityRankOddsMedianMap[widget.mapKey] ?? <PopularityRankOddsMedianModel>[];
