@@ -41,6 +41,7 @@ import 'components/data_count_display_alert.dart';
 import 'components/developer_news_minutes_display_alert.dart';
 import 'components/horse_odds_ranking_display_alert.dart';
 import 'components/login_user_list_display_alert.dart';
+import 'components/medium_selection_list_alert.dart';
 import 'components/member_number_alert.dart';
 import 'components/past_race_odds_transition_alert.dart';
 import 'components/push_notifier_user_list_display_alert.dart';
@@ -828,10 +829,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with ControllersMixin<H
               style: const TextStyle(fontSize: 13, color: Colors.yellowAccent, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 10),
-            const Text(
-              'コースのお申し込み・ご入金を確認したあと、ご利用いただけます。',
-              style: TextStyle(fontSize: 12, color: Colors.white),
-            ),
+            const Text('コースのお申し込み・ご入金を確認したあと、ご利用いただけます。', style: TextStyle(fontSize: 12, color: Colors.white)),
           ],
         ),
       ),
@@ -921,7 +919,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with ControllersMixin<H
                                   padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 10),
                                   decoration: BoxDecoration(
                                     // eternal＝赤系・premium＝1着・medium＝2着・standard＝3着（functions.dart の courseColor。利用者リストと同じ色）
-                                    color: courseColor(appParamState.keepLoginUserMap[widget.loggedInUserId]!.displayCourse),
+                                    color: courseColor(
+                                      appParamState.keepLoginUserMap[widget.loggedInUserId]!.displayCourse,
+                                    ),
                                     borderRadius: BorderRadius.circular(12),
                                     border: Border.all(color: Colors.white.withValues(alpha: 0.4)),
                                   ),
@@ -1030,7 +1030,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with ControllersMixin<H
   /// 左から開くメニュー（各画面へのボタン・管理者メニュー・ログアウト）を表示する。
   /// @ANCHOR-20261201-ADMIN-IN-DRAWER  ドロアの1行（頭に馬のアイコン・下線。ほかの行と同じ見た目）。
   /// [badgeCount] が1以上なら、行の右に赤い印（件数）を出す。
-  Widget _buildDrawerRow({required String label, required VoidCallback onTap, int badgeCount = 0}) {
+  /// 20261201 [trailing] を渡すと、ラベルの右に置く（medium の候補馬の日付・会場など）。（豊田さん）
+  Widget _buildDrawerRow({required String label, required VoidCallback onTap, int badgeCount = 0, Widget? trailing}) {
     return Padding(
       padding: const EdgeInsets.all(8.0),
       child: GestureDetector(
@@ -1045,6 +1046,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with ControllersMixin<H
               Image.asset('assets/images/jockey.png', width: 35),
               const SizedBox(width: 20),
               Expanded(child: Text(label, style: const TextStyle(fontSize: 12))),
+              if (trailing != null) Padding(padding: const EdgeInsets.only(right: 6), child: trailing),
               if (badgeCount > 0)
                 Container(
                   margin: const EdgeInsets.only(right: 6),
@@ -1061,6 +1063,53 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with ControllersMixin<H
       ),
     );
   }
+
+  /// 20261201 medium の候補馬の一覧に使う日付・会場のうち、そろっていないものの説明を返す。全部そろっていれば空。（豊田さん）
+  List<String> _mediumSelectionMissingItems() {
+    final String date = appParamState.selectedScheduleDate;
+    final String kbd = appParamState.selectedScheduleKaisuuBashoDay;
+    final ({String kaisuu, String basho, String day}) parts = parseKbdParts(kbd);
+    final List<String> missing = <String>[];
+    if (date.isEmpty) {
+      missing.add('・日付が選ばれていません。');
+    }
+    if (parts.kaisuu.isEmpty || parts.basho.isEmpty || parts.day.isEmpty) {
+      missing.add('・会場が選ばれていません。');
+    }
+    if (missing.isEmpty && (appParamState.keepRaceMap['${date}_$kbd'] ?? <RaceModel>[]).isEmpty) {
+      missing.add('・この日付・会場のレース一覧がまだ読み込まれていません。');
+    }
+    return missing;
+  }
+
+  /// 20261201 medium の候補馬の行の右に出す2行（日付・会場）。そろっていないものは「日付なし」「会場なし」。（豊田さん）
+  List<String> _mediumSelectionTargetLines() {
+    final String date = appParamState.selectedScheduleDate;
+    // 20261201 kbd の会場はコード（08 など）なので、会場ボタンで選んだときの名前（例：5回 京都 8日）を、空白を詰めて使う（豊田さん）
+    // final ({String kaisuu, String basho, String day}) parts = parseKbdParts(appParamState.selectedScheduleKaisuuBashoDay);
+    // final String placeText = (parts.kaisuu.isEmpty || parts.basho.isEmpty || parts.day.isEmpty)
+    //     ? '会場なし'
+    //     : '${parts.kaisuu}回${parts.basho}${parts.day}日目';
+    final String placeName = appParamState.selectedScheduleKaisuuBashoDayName.replaceAll(' ', '');
+    final String placeText = (appParamState.selectedScheduleKaisuuBashoDay.isEmpty || placeName.isEmpty)
+        ? '会場なし'
+        : placeName;
+    return <String>[if (date.isEmpty) '日付なし' else date, placeText];
+  }
+
+  // 20261201 行の下に「日付　会場　レース数」を出すのはやめた（豊田さん「0レース、はいらない」）
+  // /// 20261201 medium の候補馬の行の下に出す文（例：2026-11-29　5回東京8日目　12レース）。（豊田さん）
+  // String _mediumSelectionTargetText() {
+  //   final String date = appParamState.selectedScheduleDate;
+  //   final String kbd = appParamState.selectedScheduleKaisuuBashoDay;
+  //   final ({String kaisuu, String basho, String day}) parts = parseKbdParts(kbd);
+  //   final String dateText = date.isEmpty ? '日付なし' : date;
+  //   final String placeText = (parts.kaisuu.isEmpty || parts.basho.isEmpty || parts.day.isEmpty)
+  //       ? '会場なし'
+  //       : '${parts.kaisuu}回${parts.basho}${parts.day}日目';
+  //   final int raceCount = (appParamState.keepRaceMap['${date}_$kbd'] ?? <RaceModel>[]).length;
+  //   return '$dateText　$placeText　${raceCount}レース';
+  // }
 
   Widget _dispDrawer() {
     return Drawer(
@@ -1199,6 +1248,46 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with ControllersMixin<H
                       label: 'developer news',
                       onTap: () => OddsFinderDialog(context: context, widget: const DeveloperNewsMinutesDisplayAlert()),
                     ),
+
+                    // @ANCHOR-20261201-MEDIUM-SELECTION-ADMIN  medium の候補馬の一覧。eternal で管理者の人だけに出す（豊田さん 12/1）
+                    //   今選んでいる日付・会場の全レースについて、medium の人が見ている候補馬と理由を並べる
+                    if (appParamState.keepLoginUserMap[widget.loggedInUserId]?.displayCourse == 'eternal') ...<Widget>[
+                      _buildDrawerRow(
+                        label: 'medium の候補馬',
+                        // 20261201 右に、表示に使う日付・会場を縦に黄色で出す（豊田さん）
+                        trailing: Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: _mediumSelectionTargetLines()
+                              .map(
+                                (String line) =>
+                                    Text(line, style: const TextStyle(fontSize: 10, color: Colors.yellowAccent)),
+                              )
+                              .toList(),
+                        ),
+                        // 20261201 日付・会場・レース一覧がそろっていないときは、一覧を開かずにエラーを出す（豊田さん）
+                        onTap: () {
+                          final List<String> missing = _mediumSelectionMissingItems();
+                          if (missing.isNotEmpty) {
+                            errorConfirmDialog(
+                              context: context,
+                              title: 'medium の候補馬を表示できません',
+                              content: missing.join('\n'),
+                            );
+                            return;
+                          }
+                          OddsFinderDialog(
+                            context: context,
+                            hideRaceOverlay: true,
+                            widget: MediumSelectionListAlert(loggedInUserId: widget.loggedInUserId),
+                          );
+                        },
+                      ),
+                      // 20261201 行の下に出すのはやめて、行の右に出すことにした（豊田さん）
+                      // Padding(
+                      //   padding: const EdgeInsets.only(left: 63, right: 8),
+                      //   child: Text(_mediumSelectionTargetText(), style: const TextStyle(fontSize: 10, color: Colors.white)),
+                      // ),
+                    ],
 
                     // _buildDrawerRow(
                     //   label: 'ai analysis',

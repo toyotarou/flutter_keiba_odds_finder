@@ -942,3 +942,13 @@ Map<String, String>? parseRaceMetricNotesJson(dynamic raw) {
   }
   return notes;
 }
+
+/// 20261201 medium の候補馬がまだない（not_ready）ときの文。
+///   発走前なら「そろうと表示されます」、発走を過ぎた（または発走時刻が分からない）なら「表示できません」。（豊田さん）
+String mediumNotReadyMessage({required String date, required String startTime}) {
+  final DateTime? start = DateTime.tryParse('$date $startTime');
+  if (start == null || DateTime.now().isAfter(start)) {
+    return '発走6分前のデータがそろわなかったため、このレースは表示できません。';
+  }
+  return '発走6分前のオッズがそろうと表示されます。';
+}

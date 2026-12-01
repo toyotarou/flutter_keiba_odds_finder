@@ -1856,6 +1856,7 @@ class _RaceContentPageState extends ConsumerState<RaceContentPage> with Controll
                               basho: basho,
                               day: day,
                               raceNumber: widget.raceNumber,
+                              startTime: currentRaceModel?.startTime ?? '',
                             ),
                           );
                           return;
@@ -1939,7 +1940,17 @@ class _RaceContentPageState extends ConsumerState<RaceContentPage> with Controll
                             ScaffoldMessenger.maybeOf(
                               // ignore: use_build_context_synchronously
                               context,
-                            )?.showSnackBar(const SnackBar(content: Text('発走6分前のオッズがそろうと表示されます')));
+                            )?.showSnackBar(
+                              // 20261201 発走を過ぎたレースでは「表示できません」にする（豊田さん）
+                              SnackBar(
+                                content: Text(
+                                  mediumNotReadyMessage(
+                                    date: currentRaceModel?.date ?? appParamState.selectedScheduleDate,
+                                    startTime: currentRaceModel?.startTime ?? '',
+                                  ),
+                                ),
+                              ),
+                            );
                             return;
                           }
                           OddsFinderDialog(

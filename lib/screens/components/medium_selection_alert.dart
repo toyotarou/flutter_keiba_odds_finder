@@ -24,10 +24,14 @@ class MediumSelectionAlert extends ConsumerStatefulWidget {
     required this.basho,
     required this.day,
     required this.raceNumber,
+    this.startTime = '',
   });
 
   final String userId;
   final String date;
+
+  /// 20261201 発走時刻（not_ready の文を、発走の前と後で分けるのに使う）
+  final String startTime;
   final String kaisuu;
   final String basho;
   final String day;
@@ -76,7 +80,8 @@ class _MediumSelectionAlertState extends ConsumerState<MediumSelectionAlert> {
           _selection = MediumSelectionModel.fromJson(data['data'] as Map<String, dynamic>);
         } else {
           _message = switch ((data['message'] ?? '').toString()) {
-            'not_ready' => '発走6分前のオッズがそろうと表示されます。',
+            // 20261201 発走を過ぎたレースでは「表示できません」にする（豊田さん）
+            'not_ready' => mediumNotReadyMessage(date: widget.date, startTime: widget.startTime),
             'course_not_allowed' => 'このコースでは表示できません。',
             _ => '候補馬を取得できませんでした。',
           };
