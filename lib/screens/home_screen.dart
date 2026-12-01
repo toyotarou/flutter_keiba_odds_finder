@@ -833,6 +833,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with ControllersMixin<H
             // 20261201 登録しただけの人・期限が切れた人への案内（豊田さん）
             const SizedBox(height: 10),
             const Text('馬眼力事務局へご連絡ください。', style: TextStyle(fontSize: 12, color: Colors.white)),
+            // 20261201 連絡先（特定商取引法にもとづく表記 specified_commercial_transactions_alert.dart と同じ。変えるときは両方）（豊田さん）
+            const SizedBox(height: 8),
+            const SelectableText('電話番号：044-380-0248', style: TextStyle(fontSize: 12, color: Colors.white)),
+            const SelectableText('メール：kabunaruki427@outlook.jp', style: TextStyle(fontSize: 12, color: Colors.white)),
           ],
         ),
       ),
