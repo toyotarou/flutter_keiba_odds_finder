@@ -32,9 +32,18 @@ import '../models/schedule_model.dart';
 import '../models/score_model.dart';
 import '../models/summary_model.dart';
 import '../services/odds_websocket_service.dart';
-import 'components/admin_menu_alert.dart';
+import '../utility/functions.dart';
+
+// import 'components/admin_menu_alert.dart';   // 20261201 管理者メニューのダイアログをやめて、中身をドロアへ移した
+// import 'components/ai_analysis_get_status_alert.dart';
+
+import 'components/data_count_display_alert.dart';
+import 'components/developer_news_minutes_display_alert.dart';
 import 'components/horse_odds_ranking_display_alert.dart';
+import 'components/login_user_list_display_alert.dart';
+import 'components/member_number_alert.dart';
 import 'components/past_race_odds_transition_alert.dart';
+import 'components/push_notifier_user_list_display_alert.dart';
 import 'components/specified_commercial_transactions_alert.dart';
 import 'components/terms_alert.dart';
 import 'components/weekend_race_calendar_alert.dart';
@@ -866,6 +875,29 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with ControllersMixin<H
 
                           Row(
                             children: <Widget>[
+                              // @ANCHOR-20261201-HOME-COURSE  ログイン中の人のコース（standard / medium / premium）を角丸の枠で出す（カレンダーのアイコンのすぐ左）。
+                              //   利用者の一覧がまだ届いていないときは出さない
+                              //   色は1〜3着の色（raceRankColor）：premium＝1着・medium＝2着・standard＝3着（豊田さん 12/1）
+                              if (appParamState.keepLoginUserMap[widget.loggedInUserId] != null)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 10),
+                                  decoration: BoxDecoration(
+                                    color: raceRankColor(
+                                      switch (appParamState.keepLoginUserMap[widget.loggedInUserId]!.course) {
+                                        'premium' => 1,
+                                        'medium' => 2,
+                                        _ => 3,
+                                      },
+                                    ),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(color: Colors.white.withValues(alpha: 0.4)),
+                                  ),
+                                  child: Text(
+                                    appParamState.keepLoginUserMap[widget.loggedInUserId]!.course,
+                                    style: const TextStyle(fontSize: 12, color: Colors.white),
+                                  ),
+                                ),
+
                               const SizedBox(width: 20),
 
                               GestureDetector(
@@ -959,6 +991,40 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with ControllersMixin<H
   }
 
   /// 左から開くメニュー（各画面へのボタン・管理者メニュー・ログアウト）を表示する。
+  /// @ANCHOR-20261201-ADMIN-IN-DRAWER  ドロアの1行（頭に馬のアイコン・下線。ほかの行と同じ見た目）。
+  /// [badgeCount] が1以上なら、行の右に赤い印（件数）を出す。
+  Widget _buildDrawerRow({required String label, required VoidCallback onTap, int badgeCount = 0}) {
+    return Padding(
+      padding: const EdgeInsets.all(8.0),
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          width: double.infinity,
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: Colors.white.withValues(alpha: 0.5))),
+          ),
+          child: Row(
+            children: <Widget>[
+              Image.asset('assets/images/jockey.png', width: 35),
+              const SizedBox(width: 20),
+              Expanded(child: Text(label, style: const TextStyle(fontSize: 12))),
+              if (badgeCount > 0)
+                Container(
+                  margin: const EdgeInsets.only(right: 6),
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(color: Colors.red, borderRadius: BorderRadius.circular(10)),
+                  child: Text(
+                    '$badgeCount',
+                    style: const TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.bold),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _dispDrawer() {
     return Drawer(
       backgroundColor: Colors.blueGrey.withOpacity(0.2),
@@ -980,49 +1046,129 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with ControllersMixin<H
               //   },
               //   child: const Text('管理'),
               // ),   // 旧（20261201 まで）
-              // @ANCHOR-20261201-PASSWORD-RESET  パスワードを戻してほしいというお願いがあれば、「管理」に赤い印（件数）を出す
-              //   左のメニューを開くたびに件数を読む。読めないときは印を出さない。
-              FutureBuilder<int>(
-                future: () async {
-                  try {
-                    final Map<String, dynamic> data = (await ref
-                        .read(httpClientProvider)
-                        .get(path: APIPath.getPasswordResetRequestCount)) as Map<String, dynamic>;
-                    return (data['count'] as num?)?.toInt() ?? 0;
-                  } catch (_) {
-                    return 0;
-                  }
-                }(),
-                builder: (BuildContext context, AsyncSnapshot<int> snapshot) {
-                  final int count = snapshot.data ?? 0;
-                  return Stack(
-                    clipBehavior: Clip.none,
-                    children: <Widget>[
-                      ElevatedButton(
-                        onPressed: () {
-                          OddsFinderDialog(
-                            context: context,
-                            widget: AdminMenuAlert(loggedInUserId: widget.loggedInUserId),
-                          );
-                        },
-                        child: const Text('管理'),
+              // // @ANCHOR-20261201-PASSWORD-RESET  パスワードを戻してほしいというお願いがあれば、「管理」に赤い印（件数）を出す
+              // //   左のメニューを開くたびに件数を読む。読めないときは印を出さない。
+              // FutureBuilder<int>(
+              //   future: () async {
+              //     try {
+              //       final Map<String, dynamic> data =
+              //           (await ref.read(httpClientProvider).get(path: APIPath.getPasswordResetRequestCount))
+              //               as Map<String, dynamic>;
+              //       return (data['count'] as num?)?.toInt() ?? 0;
+              //     } catch (_) {
+              //       return 0;
+              //     }
+              //   }(),
+              //   builder: (BuildContext context, AsyncSnapshot<int> snapshot) {
+              //     final int count = snapshot.data ?? 0;
+              //     return Stack(
+              //       clipBehavior: Clip.none,
+              //       children: <Widget>[
+              //         ElevatedButton(
+              //           onPressed: () {
+              //             OddsFinderDialog(
+              //               context: context,
+              //               widget: AdminMenuAlert(loggedInUserId: widget.loggedInUserId),
+              //             );
+              //           },
+              //           child: const Text('管理'),
+              //         ),
+              //         if (count > 0)
+              //           Positioned(
+              //             top: -6,
+              //             right: -6,
+              //             child: Container(
+              //               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              //               decoration: BoxDecoration(color: Colors.red, borderRadius: BorderRadius.circular(10)),
+              //               child: Text(
+              //                 '$count',
+              //                 style: const TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.bold),
+              //               ),
+              //             ),
+              //           ),
+              //       ],
+              //     );
+              //   },
+              // ),   // 旧（20261201 午後まで。管理者メニューのダイアログを開いていた）
+
+              // @ANCHOR-20261201-ADMIN-IN-DRAWER  管理者メニューのダイアログをやめて、中身をドロアに並べる（豊田さん 12/1。文言はそのまま・頭は馬のアイコン）
+              //   管理者用の6つは枠線で囲む（豊田さん 12/1）。管理者のときだけ出る（この if の中）
+              //   枠の上・左に、小さく「管理メニュー」と出す（豊田さん 12/1）
+              const Padding(
+                padding: EdgeInsets.only(left: 4, bottom: 2),
+                child: Text('管理メニュー', style: TextStyle(fontSize: 10, color: Colors.white70)),
+              ),
+              Container(
+                margin: const EdgeInsets.only(right: 10),
+                decoration: BoxDecoration(
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.5)),
+                  borderRadius: BorderRadius.circular(5),
+                ),
+                child: Column(
+                  children: <Widget>[
+                    _buildDrawerRow(
+                      label: '利用者リスト',
+                      onTap: () => OddsFinderDialog(
+                        context: context,
+                        widget: LoginUserListDisplayAlert(loggedInUserId: widget.loggedInUserId),
                       ),
-                      if (count > 0)
-                        Positioned(
-                          top: -6,
-                          right: -6,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(color: Colors.red, borderRadius: BorderRadius.circular(10)),
-                            child: Text(
-                              '$count',
-                              style: const TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.bold),
-                            ),
-                          ),
-                        ),
-                    ],
-                  );
-                },
+                    ),
+
+                    // @ANCHOR-20261201-PASSWORD-RESET  パスワードを戻してほしいというお願いがあれば、赤い印（件数）を出す
+                    //   左のメニューを開くたびに件数を読む。読めないときは印を出さない。
+                    FutureBuilder<int>(
+                      future: () async {
+                        try {
+                          final Map<String, dynamic> data =
+                              (await ref.read(httpClientProvider).get(path: APIPath.getPasswordResetRequestCount))
+                                  as Map<String, dynamic>;
+                          return (data['count'] as num?)?.toInt() ?? 0;
+                        } catch (_) {
+                          return 0;
+                        }
+                      }(),
+                      builder: (BuildContext context, AsyncSnapshot<int> snapshot) {
+                        return _buildDrawerRow(
+                          label: '会員番号の発行（メールなしの方）',
+                          badgeCount: snapshot.data ?? 0,
+                          onTap: () async {
+                            await OddsFinderDialog(
+                              context: context,
+                              widget: MemberNumberAlert(loggedInUserId: widget.loggedInUserId),
+                            );
+                            // 会員番号の画面でパスワードを戻したら件数が減るので、閉じたら読み直す
+                            if (mounted) {
+                              setState(() {});
+                            }
+                          },
+                        );
+                      },
+                    ),
+
+                    _buildDrawerRow(
+                      label: 'プッシュ通知ユーザーリスト',
+                      onTap: () => OddsFinderDialog(
+                        context: context,
+                        widget: PushNotifierUserListDisplayAlert(loggedInUserId: widget.loggedInUserId),
+                      ),
+                    ),
+
+                    _buildDrawerRow(
+                      label: 'サマリーテーブル確認',
+                      onTap: () => OddsFinderDialog(context: context, widget: const DataCountDisplayAlert()),
+                    ),
+
+                    _buildDrawerRow(
+                      label: 'developer news',
+                      onTap: () => OddsFinderDialog(context: context, widget: const DeveloperNewsMinutesDisplayAlert()),
+                    ),
+
+                    // _buildDrawerRow(
+                    //   label: 'ai analysis',
+                    //   onTap: () => OddsFinderDialog(context: context, widget: const AiAnalysisGetStatusAlert()),
+                    // ),
+                  ],
+                ),
               ),
 
               const SizedBox(height: 20),
@@ -1057,11 +1203,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with ControllersMixin<H
                   decoration: BoxDecoration(
                     border: Border(bottom: BorderSide(color: Colors.white.withValues(alpha: 0.5))),
                   ),
-                  child: const Row(
+                  child: Row(
                     children: <Widget>[
-                      SizedBox(width: 35, child: Icon(Icons.description_outlined, size: 30, color: Colors.white70)),
-                      SizedBox(width: 20),
-                      Text('特定商取引法にもとづく表記', style: TextStyle(fontSize: 12)),
+                      // SizedBox(width: 35, child: Icon(Icons.description_outlined, size: 30, color: Colors.white70)),   // 旧（20261201 まで）
+                      Image.asset('assets/images/jockey.png', width: 35),
+                      // 20261201 頭は全行、馬のアイコン（豊田さん）
+                      const SizedBox(width: 20),
+                      const Text('特定商取引法にもとづく表記', style: TextStyle(fontSize: 12)),
                     ],
                   ),
                 ),
