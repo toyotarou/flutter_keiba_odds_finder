@@ -86,6 +86,13 @@ class LoginUser extends _$LoginUser {
 
     try {
       await client.post(path: APIPath.changeAdmin, body: <String, dynamic>{'id': id, 'is_admin': isAdmin});
+
+      // 20261201 持っている一覧の管理者フラグも変える（変えないと、home_screen の上書きで元の色に戻るため。changeCourse と同じ）
+      _replaceUser(
+        id: id,
+        change: (LoginUserModel e) =>
+            LoginUserModel(id: e.id, userId: e.userId, isAdmin: isAdmin, isDelete: e.isDelete, course: e.course),
+      );
     } catch (e) {
       utility.showError('予期せぬエラーが発生しました');
     }
@@ -97,8 +104,57 @@ class LoginUser extends _$LoginUser {
 
     try {
       await client.post(path: APIPath.changeDelete, body: <String, dynamic>{'id': id, 'is_delete': isDelete});
+
+      // 20261201 持っている一覧の削除フラグも変える（変えないと、home_screen の上書きで元の色に戻るため。changeCourse と同じ）
+      _replaceUser(
+        id: id,
+        change: (LoginUserModel e) =>
+            LoginUserModel(id: e.id, userId: e.userId, isAdmin: e.isAdmin, isDelete: isDelete, course: e.course),
+      );
     } catch (e) {
       utility.showError('予期せぬエラーが発生しました');
     }
+  }
+
+  /// @ANCHOR-20261201-COURSE-CHANGE  指定したユーザーのコース（standard / medium / premium）を変更する。
+  /// 変えられたら true。失敗したときはエラーを表示して false。
+  Future<bool> changeCourse({required int id, required String course}) async {
+    final HttpClient client = ref.read(httpClientProvider);
+
+    try {
+      final Map<String, dynamic> data =
+          (await client.post(path: APIPath.changeCourse, body: <String, dynamic>{'id': id, 'course': course}))
+              as Map<String, dynamic>;
+      if (data['success'] == true) {
+        // 持っている一覧のコースも変える。
+        //   home_screen は、親（main.dart）から渡されるこの一覧で、画面の一覧（AppParam の keepLoginUserMap）を
+        //   何度も上書きする。ここを変えないと、ボタンの文字が元のコースに戻ってしまう（12/1 豊田さんの実機）。
+        _replaceUser(
+          id: id,
+          change: (LoginUserModel e) =>
+              LoginUserModel(id: e.id, userId: e.userId, isAdmin: e.isAdmin, isDelete: e.isDelete, course: course),
+        );
+        return true;
+      }
+      utility.showError('コースを変更できませんでした');
+      return false;
+    } catch (e) {
+      utility.showError('予期せぬエラーが発生しました');
+      return false;
+    }
+  }
+
+  /// 20261201 持っている一覧（loginUserList・loginUserMap）のうち、[id] のユーザーだけを [change] で作り直す。
+  ///   home_screen は、親（main.dart）から渡されるこの一覧で、画面の一覧（AppParam の keepLoginUserMap）を何度も上書きするため、
+  ///   サーバを変えたらここも変えておく（管理者・有効・コース）。
+  void _replaceUser({required int id, required LoginUserModel Function(LoginUserModel e) change}) {
+    LoginUserModel replace(LoginUserModel e) => (e.id == id) ? change(e) : e;
+
+    state = state.copyWith(
+      loginUserList: state.loginUserList.map(replace).toList(),
+      loginUserMap: state.loginUserMap.map(
+        (String key, LoginUserModel e) => MapEntry<String, LoginUserModel>(key, replace(e)),
+      ),
+    );
   }
 }

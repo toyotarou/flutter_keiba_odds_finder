@@ -14,6 +14,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/http/client.dart';
 import '../../data/http/path.dart';
+import '../../extensions/extensions.dart';
+import '../parts/odds_finder_dialog.dart';
 
 /// 会員番号の画面。
 class MemberNumberAlert extends ConsumerStatefulWidget {
@@ -346,22 +348,59 @@ class _MemberNumberAlertState extends ConsumerState<MemberNumberAlert> {
 
   /// パスワードを戻す前に、本当に戻すかを確かめる。
   Future<void> _confirmReset(String userId) async {
-    final bool? ok = await showDialog<bool>(
+    // 小さいダイアログもアプリ共通の OddsFinderDialog で出す（上下の余白で大きさを縮める。12/1 豊田さん）
+    bool ok = false;
+    await OddsFinderDialog(
       context: context,
-      builder: (BuildContext dialogContext) => AlertDialog(
-        backgroundColor: Colors.grey[900],
-        title: const Text('パスワードを戻しますか？', style: TextStyle(fontSize: 14, color: Colors.white)),
-        content: Text(
-          '会員番号 $userId のパスワードを「0000」に戻します。\n戻すと、今のパスワードでは入れなくなります。',
-          style: const TextStyle(fontSize: 12, color: Colors.white70),
+      paddingTop: context.screenSize.height * 0.3,
+      paddingBottom: context.screenSize.height * 0.3,
+      widget: Builder(
+        builder: (BuildContext dialogContext) => Scaffold(
+          backgroundColor: Colors.transparent,
+          body: SafeArea(
+            child: DefaultTextStyle(
+              style: const TextStyle(color: Colors.white),
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    const Text('パスワードを戻しますか？', style: TextStyle(fontSize: 12)),
+                    Divider(color: Colors.white.withValues(alpha: 0.4), thickness: 5),
+                    Expanded(
+                      child: SingleChildScrollView(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Text(
+                              '会員番号 $userId のパスワードを「0000」に戻します。\n戻すと、今のパスワードでは入れなくなります。',
+                              style: const TextStyle(fontSize: 12, color: Colors.white70),
+                            ),
+                            const SizedBox(height: 16),
+                            // 「キャンセル」は置かない（画面の外を押せば閉じるため。12/1 豊田さん「統一してくれ」）
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: ElevatedButton(
+                                onPressed: () {
+                                  ok = true;
+                                  Navigator.of(dialogContext).pop();
+                                },
+                                child: const Text('実行'),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
-        // 「キャンセル」は置かない（画面の外を押せば閉じるため。12/1 豊田さん「統一してくれ」）
-        actions: <Widget>[
-          ElevatedButton(onPressed: () => Navigator.of(dialogContext).pop(true), child: const Text('実行')),
-        ],
       ),
     );
-    if (ok ?? false) {
+    if (ok) {
       await _reset(userId);
     }
   }

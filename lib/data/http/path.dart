@@ -59,6 +59,7 @@ enum APIPath {
   getMemberNumbers,   // 管理者：発行した会員番号の一覧
   requestPasswordReset,   // パスワードをお忘れの方の受付（会員番号またはメールアドレス）
   getPasswordResetRequestCount,   // 管理者：パスワードを戻してほしいというお願いの件数（赤い印）
+  changeCourse,   // 管理者：ユーザーのコース（standard / medium / premium）を変える — 20261201
 
 }
 
@@ -198,6 +199,8 @@ extension APIPathExtension on APIPath {
         return 'requestPasswordReset';
       case APIPath.getPasswordResetRequestCount:
         return 'getPasswordResetRequestCount';
+      case APIPath.changeCourse:
+        return 'changeCourse';
 
     }
   }

@@ -18,6 +18,7 @@ import '../data/http/path.dart';
 import '../extensions/extensions.dart';
 import '../services/fcm_service.dart';
 import 'parts/error_confirm_dialog.dart';
+import 'parts/odds_finder_dialog.dart';
 import 'signup_screen.dart';
 
 /// ログイン画面。
@@ -171,9 +172,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 TextButton(
                   onPressed: _isLoading
                       ? null
-                      : () => showDialog<void>(
+                      // 小さいダイアログもアプリ共通の OddsFinderDialog で出す（上下の余白で大きさを縮める。12/1 豊田さん）
+                      : () => OddsFinderDialog(
                           context: context,
-                          builder: (BuildContext dialogContext) => const _ForgotPasswordDialog(),
+                          widget: const _ForgotPasswordDialog(),
+                          paddingTop: context.screenSize.height * 0.2,
+                          paddingBottom: context.screenSize.height * 0.2,
                         ),
                   child: const Text('パスワードをお忘れの方はこちら', style: TextStyle(fontSize: 12, color: Colors.white70)),
                 ),
@@ -280,21 +284,33 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   /// 変更できたら新しいパスワードを返す。閉じたら null。
   //   入力欄の制御は、フォーム（_ChangePasswordDialog）の側で作って、閉じ終わってから破棄する
   //   （ここで閉じた直後に破棄すると、閉じる動きの途中で「破棄した入力欄を使った」エラーになった・12/1 豊田さんの実機）。
-  Future<String?> _showChangePasswordDialog({required String userId, required String currentPassword}) {
+  Future<String?> _showChangePasswordDialog({required String userId, required String currentPassword}) async {
     // 画面の外を押せば閉じる（ほかのダイアログとそろえる。閉じてもサーバは 0000 のままではログインさせないので、変更の強制は崩れない）
-    return showDialog<String>(
+    // 小さいダイアログもアプリ共通の OddsFinderDialog で出す（上下の余白で大きさを縮める。12/1 豊田さん）
+    String? newPassword;
+    await OddsFinderDialog(
       context: context,
-      builder: (BuildContext dialogContext) => _ChangePasswordDialog(userId: userId, currentPassword: currentPassword),
+      widget: _ChangePasswordDialog(
+        userId: userId,
+        currentPassword: currentPassword,
+        onChanged: (String value) => newPassword = value,
+      ),
+      paddingTop: context.screenSize.height * 0.2,
+      paddingBottom: context.screenSize.height * 0.2,
     );
+    return newPassword;
   }
 }
 
 /// @ANCHOR-20261201-MEMBER-NUMBER  パスワード変更フォーム。入力欄の制御はここで持ち、フォームが閉じ終わったときに破棄する。
 class _ChangePasswordDialog extends ConsumerStatefulWidget {
-  const _ChangePasswordDialog({required this.userId, required this.currentPassword});
+  const _ChangePasswordDialog({required this.userId, required this.currentPassword, required this.onChanged});
 
   final String userId;
   final String currentPassword;
+
+  /// 変更できたときに、新しいパスワードを呼び出し側へ渡す。
+  final ValueChanged<String> onChanged;
 
   @override
   ConsumerState<_ChangePasswordDialog> createState() => _ChangePasswordDialogState();
@@ -350,7 +366,8 @@ class _ChangePasswordDialogState extends ConsumerState<_ChangePasswordDialog> {
         return;
       }
       if (data['success'] == true) {
-        Navigator.of(context).pop(newPassword);
+        widget.onChanged(newPassword);
+        Navigator.of(context).pop();
         return;
       }
       final String message = (data['message'] ?? '').toString();
@@ -378,64 +395,58 @@ class _ChangePasswordDialogState extends ConsumerState<_ChangePasswordDialog> {
   /// パスワード変更フォームを組み立てる。
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      backgroundColor: Colors.grey[900],
-      title: const Text('パスワードを変更してください', style: TextStyle(fontSize: 14, color: Colors.white)),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            const Text(
-              '初期パスワード（0000）のままでは使えません。\nご自身だけが知っているパスワード（4文字以上）に変えてください。',
-              style: TextStyle(fontSize: 12, color: Colors.white70),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _newController,
-              onTapOutside: (PointerDownEvent event) => FocusManager.instance.primaryFocus?.unfocus(),
-              obscureText: true,
-              decoration: const InputDecoration(
-                isDense: true,
-                hintText: '新しいパスワード',
-                filled: true,
-                border: OutlineInputBorder(),
-              ),
-              style: const TextStyle(fontSize: 13, color: Colors.white),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _confirmController,
-              onTapOutside: (PointerDownEvent event) => FocusManager.instance.primaryFocus?.unfocus(),
-              obscureText: true,
-              decoration: const InputDecoration(
-                isDense: true,
-                hintText: '新しいパスワード（確認のためもう一度）',
-                filled: true,
-                border: OutlineInputBorder(),
-              ),
-              style: const TextStyle(fontSize: 13, color: Colors.white),
-            ),
-            if (_errorText != null) ...<Widget>[
-              const SizedBox(height: 12),
-              Text(_errorText!, style: const TextStyle(fontSize: 12, color: Colors.redAccent)),
-            ],
-          ],
+    return _smallDialogFrame(
+      title: 'パスワードを変更してください',
+      children: <Widget>[
+        const Text(
+          '初期パスワード（0000）のままでは使えません。\nご自身だけが知っているパスワード（4文字以上）に変えてください。',
+          style: TextStyle(fontSize: 12, color: Colors.white70),
         ),
-      ),
-      // 「キャンセル」は置かない（画面の外を押せば閉じるため。12/1 豊田さん「統一してくれ」）
-      actions: <Widget>[
-        if (_sending)
-          const Padding(
-            padding: EdgeInsets.all(8),
-            child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
-          )
-        else
-          ElevatedButton(
-            onPressed: _submit,
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.greenAccent.withOpacity(0.3)),
-            child: const Text('変更'),
+        const SizedBox(height: 16),
+        TextField(
+          controller: _newController,
+          onTapOutside: (PointerDownEvent event) => FocusManager.instance.primaryFocus?.unfocus(),
+          obscureText: true,
+          decoration: const InputDecoration(
+            isDense: true,
+            hintText: '新しいパスワード',
+            filled: true,
+            border: OutlineInputBorder(),
           ),
+          style: const TextStyle(fontSize: 13, color: Colors.white),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _confirmController,
+          onTapOutside: (PointerDownEvent event) => FocusManager.instance.primaryFocus?.unfocus(),
+          obscureText: true,
+          decoration: const InputDecoration(
+            isDense: true,
+            hintText: '新しいパスワード（確認のためもう一度）',
+            filled: true,
+            border: OutlineInputBorder(),
+          ),
+          style: const TextStyle(fontSize: 13, color: Colors.white),
+        ),
+        if (_errorText != null) ...<Widget>[
+          const SizedBox(height: 12),
+          Text(_errorText!, style: const TextStyle(fontSize: 12, color: Colors.redAccent)),
+        ],
+        const SizedBox(height: 16),
+        // 「キャンセル」は置かない（画面の外を押せば閉じるため。12/1 豊田さん「統一してくれ」）
+        Align(
+          alignment: Alignment.centerRight,
+          child: _sending
+              ? const Padding(
+                  padding: EdgeInsets.all(8),
+                  child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+                )
+              : ElevatedButton(
+                  onPressed: _submit,
+                  style: ElevatedButton.styleFrom(backgroundColor: Colors.greenAccent.withOpacity(0.3)),
+                  child: const Text('変更'),
+                ),
+        ),
       ],
     );
   }
@@ -513,68 +524,84 @@ class _ForgotPasswordDialogState extends ConsumerState<_ForgotPasswordDialog> {
   /// 受付の画面を組み立てる（送る前は入力欄、送った後は受け付けた案内）。
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      backgroundColor: Colors.grey[900],
-      title: Text(
-        _done ? '受け付けました' : 'パスワードをお忘れの方',
-        style: const TextStyle(fontSize: 14, color: Colors.white),
-      ),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            if (_done) ...<Widget>[
-              const Text(
-                'メールアドレスの方：届いたメールのリンクから、新しいパスワードを決めてください（リンクの有効期限は24時間です）。\n\n'
-                '会員番号の方：管理者がご本人を確認してから、パスワードを「0000」に戻します。戻ったら、会員番号と「0000」でログインして、新しいパスワードを決めてください。',
-                style: TextStyle(fontSize: 12, color: Colors.white70),
-              ),
-              const SizedBox(height: 12),
-              const Text(_notice, style: TextStyle(fontSize: 12, color: Colors.yellowAccent)),
-            ] else ...<Widget>[
-              const Text(
-                '会員番号またはメールアドレスを入れて、「送信」を押してください。',
-                style: TextStyle(fontSize: 12, color: Colors.white70),
-              ),
-              const SizedBox(height: 8),
-              const Text(_notice, style: TextStyle(fontSize: 12, color: Colors.yellowAccent)),
-              const SizedBox(height: 16),
-              TextField(
-                controller: _identifierController,
-                onTapOutside: (PointerDownEvent event) => FocusManager.instance.primaryFocus?.unfocus(),
-                decoration: const InputDecoration(
-                  isDense: true,
-                  hintText: '会員番号またはメールアドレス',
-                  filled: true,
-                  border: OutlineInputBorder(),
-                ),
-                style: const TextStyle(fontSize: 13, color: Colors.white),
-              ),
-              if (_errorText != null) ...<Widget>[
-                const SizedBox(height: 12),
-                Text(_errorText!, style: const TextStyle(fontSize: 12, color: Colors.redAccent)),
-              ],
-            ],
-          ],
-        ),
-      ),
-      // 「やめる」「閉じる」は置かない（画面の外を押せば閉じるため。12/1 豊田さん）
-      actions: <Widget>[
-        if (!_done) ...<Widget>[
-          if (_sending)
-            const Padding(
-              padding: EdgeInsets.all(8),
-              child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
-            )
-          else
-            ElevatedButton(
-              onPressed: _submit,
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.greenAccent.withOpacity(0.3)),
-              child: const Text('送信'),
+    return _smallDialogFrame(
+      title: _done ? '受け付けました' : 'パスワードをお忘れの方',
+      children: <Widget>[
+        if (_done) ...<Widget>[
+          const Text(
+            'メールアドレスの方：届いたメールのリンクから、新しいパスワードを決めてください（リンクの有効期限は24時間です）。\n\n'
+            '会員番号の方：管理者がご本人を確認してから、パスワードを「0000」に戻します。戻ったら、会員番号と「0000」でログインして、新しいパスワードを決めてください。',
+            style: TextStyle(fontSize: 12, color: Colors.white70),
+          ),
+          const SizedBox(height: 12),
+          const Text(_notice, style: TextStyle(fontSize: 12, color: Colors.yellowAccent)),
+        ] else ...<Widget>[
+          const Text(
+            '会員番号またはメールアドレスを入れて、「送信」を押してください。',
+            style: TextStyle(fontSize: 12, color: Colors.white70),
+          ),
+          const SizedBox(height: 8),
+          const Text(_notice, style: TextStyle(fontSize: 12, color: Colors.yellowAccent)),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _identifierController,
+            onTapOutside: (PointerDownEvent event) => FocusManager.instance.primaryFocus?.unfocus(),
+            decoration: const InputDecoration(
+              isDense: true,
+              hintText: '会員番号またはメールアドレス',
+              filled: true,
+              border: OutlineInputBorder(),
             ),
+            style: const TextStyle(fontSize: 13, color: Colors.white),
+          ),
+          if (_errorText != null) ...<Widget>[
+            const SizedBox(height: 12),
+            Text(_errorText!, style: const TextStyle(fontSize: 12, color: Colors.redAccent)),
+          ],
+          const SizedBox(height: 16),
+          // 「やめる」「閉じる」は置かない（画面の外を押せば閉じるため。12/1 豊田さん）
+          Align(
+            alignment: Alignment.centerRight,
+            child: _sending
+                ? const Padding(
+                    padding: EdgeInsets.all(8),
+                    child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+                  )
+                : ElevatedButton(
+                    onPressed: _submit,
+                    style: ElevatedButton.styleFrom(backgroundColor: Colors.greenAccent.withOpacity(0.3)),
+                    child: const Text('送信'),
+                  ),
+          ),
         ],
       ],
     );
   }
+}
+
+/// @ANCHOR-20261201-SMALL-DIALOG  小さいダイアログの中身の共通の枠（見出し・線・スクロール）。OddsFinderDialog の中に置く。
+Widget _smallDialogFrame({required String title, required List<Widget> children}) {
+  return Scaffold(
+    backgroundColor: Colors.transparent,
+    body: SafeArea(
+      child: DefaultTextStyle(
+        style: const TextStyle(color: Colors.white),
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(title, style: const TextStyle(fontSize: 12)),
+              Divider(color: Colors.white.withValues(alpha: 0.4), thickness: 5),
+              Expanded(
+                child: SingleChildScrollView(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 }

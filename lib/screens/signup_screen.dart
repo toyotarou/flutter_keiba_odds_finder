@@ -15,6 +15,7 @@ import '../data/http/client.dart';
 import '../data/http/path.dart';
 import '../extensions/extensions.dart';
 import 'parts/error_confirm_dialog.dart';
+import 'parts/odds_finder_dialog.dart';
 
 /// 新規登録画面。
 class SignupScreen extends ConsumerStatefulWidget {
@@ -206,24 +207,38 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
 
       if (data['success'] == true) {
         if (mounted) {
-          await showDialog<void>(
+          // 20261201 小さいダイアログもアプリ共通の OddsFinderDialog で出す（上下の余白で大きさを縮める。豊田さん）
+          //   「OK」ボタンは置かない（画面の外を押せば閉じるため。12/1 豊田さん「統一してくれ」）。閉じたらログイン画面へ戻る。
+          await OddsFinderDialog(
             context: context,
-            builder: (_) {
-              return AlertDialog(
-                backgroundColor: Colors.black.withOpacity(0.85),
-                title: const Text('確認メールを送信しました', style: TextStyle(color: Colors.white, fontSize: 14)),
-                content: const Text(
-                  'メール内のリンクをクリックして認証を完了してから、ログインしてください。',
-                  style: TextStyle(color: Colors.white70, fontSize: 12),
-                ),
-                actions: <Widget>[
-                  TextButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: const Text('OK', style: TextStyle(color: Colors.greenAccent)),
+            paddingTop: context.screenSize.height * 0.3,
+            paddingBottom: context.screenSize.height * 0.3,
+            widget: Scaffold(
+              backgroundColor: Colors.transparent,
+              body: SafeArea(
+                child: DefaultTextStyle(
+                  style: const TextStyle(color: Colors.white),
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        const Text('確認メールを送信しました', style: TextStyle(fontSize: 12)),
+                        Divider(color: Colors.white.withValues(alpha: 0.4), thickness: 5),
+                        const Expanded(
+                          child: SingleChildScrollView(
+                            child: Text(
+                              'メール内のリンクをクリックして認証を完了してから、ログインしてください。',
+                              style: TextStyle(fontSize: 12, color: Colors.white70),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ],
-              );
-            },
+                ),
+              ),
+            ),
           );
           if (mounted) {
             Navigator.pop(context);

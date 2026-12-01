@@ -8,7 +8,13 @@
 
 /// ログインユーザー1件分。
 class LoginUserModel {
-  LoginUserModel({required this.id, required this.userId, required this.isAdmin, required this.isDelete});
+  LoginUserModel({
+    required this.id,
+    required this.userId,
+    required this.isAdmin,
+    required this.isDelete,
+    this.course = 'standard',
+  });
 
   factory LoginUserModel.fromJson(Map<String, dynamic> json) {
     return LoginUserModel(
@@ -16,6 +22,8 @@ class LoginUserModel {
       userId: (json['user_id'] as String?) ?? '',
       isAdmin: (json['is_admin'] as int?) ?? 0,
       isDelete: (json['is_delete'] as int?) ?? 0,
+      // 20261201 コース（3分け）。DB が空（まだ決めていない）のときは standard として扱う
+      course: ((json['course'] as String?) ?? '').isEmpty ? 'standard' : json['course'] as String,
     );
   }
 
@@ -27,4 +35,6 @@ class LoginUserModel {
   final int isAdmin;
   /// 削除フラグ
   final int isDelete;
+  /// コース（standard / medium / premium）— 20261201
+  final String course;
 }
