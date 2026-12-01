@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../controllers/controllers_mixin.dart';
 import '../../models/push_notifier_user_model.dart';
+import '../../utility/functions.dart';
 import '../parts/error_confirm_dialog.dart';
 
 /// プッシュ通知ユーザーリストの画面。
@@ -90,10 +91,19 @@ class _PushNotifierUserListDisplayAlertState extends ConsumerState<PushNotifierU
 
                         final int newIsDelete = value.isDelete == 1 ? 0 : 1;
 
-                        await pushNotifierUserNotifier.changePushNotifierUserDelete(
-                          id: value.id,
-                          isDelete: newIsDelete,
+                        // 20261201 管理者のパスワードを確かめてから変える（違っていたら聞き直す。豊田さん）
+                        final bool ok = await runWithAdminPassword(
+                          context,
+                          (String adminPassword) => pushNotifierUserNotifier.changePushNotifierUserDelete(
+                            id: value.id,
+                            isDelete: newIsDelete,
+                            adminUserId: widget.loggedInUserId,
+                            adminPassword: adminPassword,
+                          ),
                         );
+                        if (!ok) {
+                          return;
+                        }
 
                         final List<PushNotifierUserModel> newList = appParamState.keepPushNotifierUserList.map((
                           PushNotifierUserModel e,

@@ -13,6 +13,7 @@ import '../../data/http/client.dart';
 import '../../data/http/path.dart';
 import '../../extensions/extensions.dart';
 import '../../models/login_user_model.dart';
+import '../../utility/functions.dart';
 import '../../utility/utility.dart';
 
 part 'login_user.freezed.dart';
@@ -80,12 +81,30 @@ class LoginUser extends _$LoginUser {
 
   //============================================== api
 
-  /// 指定したユーザーの管理者フラグを変更する。失敗したときはエラーを表示する。
-  Future<void> changeAdmin({required int id, required int isAdmin}) async {
+  /// 指定したユーザーの管理者フラグを変更する。変えられたら true。失敗したときはエラーを表示して false。
+  /// 20261201 管理者の user_id とパスワードも送る（サーバで確かめる。豊田さん）
+  Future<bool> changeAdmin({
+    required int id,
+    required int isAdmin,
+    required String adminUserId,
+    required String adminPassword,
+  }) async {
     final HttpClient client = ref.read(httpClientProvider);
 
     try {
-      await client.post(path: APIPath.changeAdmin, body: <String, dynamic>{'id': id, 'is_admin': isAdmin});
+      final dynamic data = await client.post(
+        path: APIPath.changeAdmin,
+        body: <String, dynamic>{
+          'id': id,
+          'is_admin': isAdmin,
+          'admin_user_id': adminUserId,
+          'admin_password': adminPassword,
+        },
+      );
+      // 20261201 管理者の確かめで止められたときは、ここでは出さない（runWithAdminPassword がパスワードの画面に赤で出す）
+      if (adminGuardErrorMessage(data) != null) {
+        return false;
+      }
 
       // 20261201 持っている一覧の管理者フラグも変える（変えないと、home_screen の上書きで元の色に戻るため。changeCourse と同じ）
       _replaceUser(
@@ -100,17 +119,37 @@ class LoginUser extends _$LoginUser {
               courseExpiresAt: e.courseExpiresAt,
             ),
       );
+      return true;
     } catch (e) {
       utility.showError('予期せぬエラーが発生しました');
+      return false;
     }
   }
 
-  /// 指定したユーザーの削除フラグを変更する。失敗したときはエラーを表示する。
-  Future<void> changeDelete({required int id, required int isDelete}) async {
+  /// 指定したユーザーの削除フラグを変更する。変えられたら true。失敗したときはエラーを表示して false。
+  /// 20261201 管理者の user_id とパスワードも送る（サーバで確かめる。豊田さん）
+  Future<bool> changeDelete({
+    required int id,
+    required int isDelete,
+    required String adminUserId,
+    required String adminPassword,
+  }) async {
     final HttpClient client = ref.read(httpClientProvider);
 
     try {
-      await client.post(path: APIPath.changeDelete, body: <String, dynamic>{'id': id, 'is_delete': isDelete});
+      final dynamic data = await client.post(
+        path: APIPath.changeDelete,
+        body: <String, dynamic>{
+          'id': id,
+          'is_delete': isDelete,
+          'admin_user_id': adminUserId,
+          'admin_password': adminPassword,
+        },
+      );
+      // 20261201 管理者の確かめで止められたときは、ここでは出さない（runWithAdminPassword がパスワードの画面に赤で出す）
+      if (adminGuardErrorMessage(data) != null) {
+        return false;
+      }
 
       // 20261201 持っている一覧の削除フラグも変える（変えないと、home_screen の上書きで元の色に戻るため。changeCourse と同じ）
       _replaceUser(
@@ -125,24 +164,43 @@ class LoginUser extends _$LoginUser {
               courseExpiresAt: e.courseExpiresAt,
             ),
       );
+      return true;
     } catch (e) {
       utility.showError('予期せぬエラーが発生しました');
+      return false;
     }
   }
 
   /// @ANCHOR-20261201-COURSE-CHANGE  指定したユーザーのコース（standard / medium / premium / eternal）と有効期限を変更する。
   /// [expiresDate] は YYYY-MM-DD（その日の終わりまで見られる）。空なら期限なし。eternal のときはサーバが期限を触らない。
   /// 変えられたら true。失敗したときはエラーを表示して false。
-  Future<bool> changeCourse({required int id, required String course, required String expiresDate}) async {
+  /// 20261201 管理者の user_id とパスワードも送る（サーバで確かめる。豊田さん）
+  Future<bool> changeCourse({
+    required int id,
+    required String course,
+    required String expiresDate,
+    required String adminUserId,
+    required String adminPassword,
+  }) async {
     final HttpClient client = ref.read(httpClientProvider);
 
     try {
       final Map<String, dynamic> data =
           (await client.post(
                 path: APIPath.changeCourse,
-                body: <String, dynamic>{'id': id, 'course': course, 'course_expires_at': expiresDate},
+                body: <String, dynamic>{
+                  'id': id,
+                  'course': course,
+                  'course_expires_at': expiresDate,
+                  'admin_user_id': adminUserId,
+                  'admin_password': adminPassword,
+                },
               ))
               as Map<String, dynamic>;
+      // 20261201 管理者の確かめで止められたときは、ここでは出さない（runWithAdminPassword がパスワードの画面に赤で出す）
+      if (adminGuardErrorMessage(data) != null) {
+        return false;
+      }
       if (data['success'] == true) {
         // 持っている一覧のコースも変える。
         //   home_screen は、親（main.dart）から渡されるこの一覧で、画面の一覧（AppParam の keepLoginUserMap）を

@@ -830,6 +830,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with ControllersMixin<H
             ),
             const SizedBox(height: 10),
             const Text('コースのお申し込み・ご入金を確認したあと、ご利用いただけます。', style: TextStyle(fontSize: 12, color: Colors.white)),
+            // 20261201 登録しただけの人・期限が切れた人への案内（豊田さん）
+            const SizedBox(height: 10),
+            const Text('馬眼力事務局へご連絡ください。', style: TextStyle(fontSize: 12, color: Colors.white)),
           ],
         ),
       ),

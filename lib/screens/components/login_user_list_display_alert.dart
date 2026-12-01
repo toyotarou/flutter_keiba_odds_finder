@@ -187,7 +187,19 @@ class _LoginUserListDisplayAlertState extends ConsumerState<LoginUserListDisplay
 
                             final int newIsAdmin = value.isAdmin == 1 ? 0 : 1;
 
-                            await loginUserNotifier.changeAdmin(id: value.id, isAdmin: newIsAdmin);
+                            // 20261201 管理者のパスワードを確かめてから変える（違っていたら聞き直す。豊田さん）
+                            final bool ok = await runWithAdminPassword(
+                              context,
+                              (String adminPassword) => loginUserNotifier.changeAdmin(
+                                id: value.id,
+                                isAdmin: newIsAdmin,
+                                adminUserId: widget.loggedInUserId,
+                                adminPassword: adminPassword,
+                              ),
+                            );
+                            if (!ok) {
+                              return;
+                            }
 
                             final Map<String, LoginUserModel> newMap = Map<String, LoginUserModel>.from(
                               appParamState.keepLoginUserMap,
@@ -226,7 +238,19 @@ class _LoginUserListDisplayAlertState extends ConsumerState<LoginUserListDisplay
 
                             final int newIsDelete = value.isDelete == 1 ? 0 : 1;
 
-                            await loginUserNotifier.changeDelete(id: value.id, isDelete: newIsDelete);
+                            // 20261201 管理者のパスワードを確かめてから変える（違っていたら聞き直す。豊田さん）
+                            final bool ok = await runWithAdminPassword(
+                              context,
+                              (String adminPassword) => loginUserNotifier.changeDelete(
+                                id: value.id,
+                                isDelete: newIsDelete,
+                                adminUserId: widget.loggedInUserId,
+                                adminPassword: adminPassword,
+                              ),
+                            );
+                            if (!ok) {
+                              return;
+                            }
 
                             final Map<String, LoginUserModel> newMap = Map<String, LoginUserModel>.from(
                               appParamState.keepLoginUserMap,
@@ -307,7 +331,17 @@ class _LoginUserListDisplayAlertState extends ConsumerState<LoginUserListDisplay
       widget: _CourseEditDialog(
         user: value,
         onDecide: (String course, String expiresDate) async {
-          final bool ok = await loginUserNotifier.changeCourse(id: value.id, course: course, expiresDate: expiresDate);
+          // 20261201 管理者のパスワードを確かめてから変える（違っていたら聞き直す。豊田さん）
+          final bool ok = await runWithAdminPassword(
+            context,
+            (String adminPassword) => loginUserNotifier.changeCourse(
+              id: value.id,
+              course: course,
+              expiresDate: expiresDate,
+              adminUserId: widget.loggedInUserId,
+              adminPassword: adminPassword,
+            ),
+          );
 
           if (ok) {
             final Map<String, LoginUserModel> newMap = Map<String, LoginUserModel>.from(appParamState.keepLoginUserMap);

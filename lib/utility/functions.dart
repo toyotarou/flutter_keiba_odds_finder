@@ -20,6 +20,7 @@ import '../models/race_analysis_model.dart';
 import '../models/race_introspection_model.dart';
 import '../models/race_result_history_model.dart';
 import '../models/race_result_payout_model.dart';
+import '../screens/parts/odds_finder_dialog.dart';
 
 /// "kaisuu_basho_day" 形式の文字列を分解して named record で返す。
 ///
@@ -985,4 +986,171 @@ List<({int horseNo, String odds, int popularityRank, double score})> calcExpecte
         b.score.compareTo(a.score),
   );
   return scored.take(pickupCount).toList();
+}
+
+// =============================================================================
+// @ANCHOR-20261201-ADMIN-GUARD  管理者の操作（管理者・有効・コース・プッシュ通知）で、サーバに一緒に送るパスワード（豊田さん 12/1）
+//   アプリを開いている間だけ覚える（端末には保存しない）。読み込み直したら、もう一度入れてもらう。
+// =============================================================================
+
+String? _sessionAdminPassword;
+
+/// 20261201 直前の操作が管理者の確かめで止められたときの案内の文（runWithAdminPassword が読んで消す）。
+String? _lastAdminGuardError;
+
+/// 覚えている管理者のパスワードを忘れる（サーバに「パスワードが違う」と言われたとき）。
+void forgetAdminPassword() => _sessionAdminPassword = null;
+
+/// 管理者の操作の前に呼ぶ。覚えていればそれを返し、なければ入れてもらって返す。外をタップして閉じたら null。
+/// [errorText] を渡すと、入力欄の下に赤で出す（パスワードが違ったとき）。
+Future<String?> askAdminPassword(BuildContext context, {String? errorText}) async {
+  if (_sessionAdminPassword != null && errorText == null) {
+    return _sessionAdminPassword;
+  }
+  String? entered;
+  await OddsFinderDialog(
+    context: context,
+    // 20261201 上下の余白を固定で付けると、キーボードが出たときに入りきらず、はみ出すエラーになったので付けない（豊田さんの実機）
+    // paddingTop: MediaQuery.of(context).size.height * 0.25,
+    // paddingBottom: MediaQuery.of(context).size.height * 0.25,
+    widget: _AdminPasswordForm(errorText: errorText, onDecide: (String password) => entered = password),
+  );
+  if (entered != null && entered!.isNotEmpty) {
+    _sessionAdminPassword = entered;
+  }
+  return _sessionAdminPassword;
+}
+
+/// サーバの返事が「管理者の確かめで止められた」ものなら、その案内の文を返す（そうでなければ null）。
+///   パスワード違いのときは、覚えているパスワードも忘れる（次の操作で入れ直してもらう）。
+///   20261201 案内の文は覚えておき、runWithAdminPassword がパスワードの画面に赤で出す（下にスナックバーを出すと、
+///   ダイアログの画面と後ろの画面の両方に2つ出てしまうため。豊田さんの実機）
+String? adminGuardErrorMessage(dynamic data) {
+  if (data is! Map || data['success'] != false) {
+    return null;
+  }
+  switch ((data['message'] ?? '').toString()) {
+    case 'admin_wrong_password':
+      forgetAdminPassword();
+      _lastAdminGuardError = '管理者のパスワードが違います。';
+      return _lastAdminGuardError;
+    case 'admin_required':
+      forgetAdminPassword();
+      _lastAdminGuardError = '管理者のパスワードを入れてください。';
+      return _lastAdminGuardError;
+    default:
+      return null;
+  }
+}
+
+/// 20261201 管理者の操作をする。パスワードを聞いて [action] を呼び、パスワードが違っていたら、
+///   赤い案内つきでもう一度聞いてやり直す。外をタップして閉じたら false。（豊田さん）
+Future<bool> runWithAdminPassword(BuildContext context, Future<bool> Function(String adminPassword) action) async {
+  String? errorText;
+  while (true) {
+    if (!context.mounted) {
+      return false;
+    }
+    final String? adminPassword = await askAdminPassword(context, errorText: errorText);
+    if (adminPassword == null) {
+      return false;
+    }
+    _lastAdminGuardError = null;
+    final bool ok = await action(adminPassword);
+    final String? guardError = _lastAdminGuardError;
+    _lastAdminGuardError = null;
+    if (ok || guardError == null) {
+      return ok;
+    }
+    errorText = guardError;
+  }
+}
+
+/// 管理者のパスワードを入れてもらう小さい画面（「決定」で閉じる。外をタップすれば閉じる）。
+class _AdminPasswordForm extends StatefulWidget {
+  const _AdminPasswordForm({required this.onDecide, this.errorText});
+
+  final void Function(String password) onDecide;
+
+  /// パスワードが違ったときの案内（赤で出す）。
+  final String? errorText;
+
+  @override
+  State<_AdminPasswordForm> createState() => _AdminPasswordFormState();
+}
+
+/// 管理者のパスワードを入れてもらう小さい画面の状態。
+class _AdminPasswordFormState extends State<_AdminPasswordForm> {
+  final TextEditingController _controller = TextEditingController();
+
+  /// 入力欄の制御を破棄する。
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  /// 決定する（空なら何もしない）。
+  void _decide() {
+    final String password = _controller.text.trim();
+    if (password.isEmpty) {
+      return;
+    }
+    widget.onDecide(password);
+    Navigator.of(context).pop();
+  }
+
+  /// パスワードの入力欄と「決定」ボタンを組み立てる。
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      // 20261201 キーボードで高さが足りなくなっても、はみ出さずにスクロールできるようにする（豊田さんの実機）
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            const Text('この操作には、ご自身（管理者）のパスワードが必要です。', style: TextStyle(fontSize: 12, color: Colors.white70)),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _controller,
+              autofocus: true,
+              obscureText: true,
+              onSubmitted: (_) => _decide(),
+              decoration: const InputDecoration(
+                isDense: true,
+                hintText: '管理者のパスワード',
+                filled: true,
+                border: OutlineInputBorder(),
+              ),
+              style: const TextStyle(fontSize: 13, color: Colors.white),
+            ),
+            const SizedBox(height: 12),
+
+            // 20261201 豊田さんの簡単入力（login_screen.dart・member_number_alert.dart の「toyoda」ボタンと同じ。豊田さん依頼）。販売の前に必ず消す
+            ElevatedButton(
+              onPressed: () => _controller.text = 'hidechy4819',
+              child: const Text('toyoda'),
+            ),
+            const SizedBox(height: 12),
+
+            if (widget.errorText != null) ...<Widget>[
+              Text(widget.errorText!, style: const TextStyle(fontSize: 12, color: Colors.redAccent)),
+              const SizedBox(height: 12),
+            ],
+            Align(
+              alignment: Alignment.centerRight,
+              child: ElevatedButton(
+                onPressed: _decide,
+                style: ElevatedButton.styleFrom(backgroundColor: Colors.greenAccent.withValues(alpha: 0.3)),
+                child: const Text('決定'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

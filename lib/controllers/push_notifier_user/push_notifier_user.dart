@@ -13,6 +13,7 @@ import '../../data/http/client.dart';
 import '../../data/http/path.dart';
 import '../../extensions/extensions.dart';
 import '../../models/push_notifier_user_model.dart';
+import '../../utility/functions.dart';
 import '../../utility/utility.dart';
 
 part 'push_notifier_user.freezed.dart';
@@ -79,17 +80,34 @@ class PushNotifierUser extends _$PushNotifierUser {
 
   //============================================== api
 
-  /// 指定したプッシュ通知送信対象ユーザーの削除フラグを変更する。失敗したときはエラーを表示する。
-  Future<void> changePushNotifierUserDelete({required int id, required int isDelete}) async {
+  /// 指定したプッシュ通知送信対象ユーザーの削除フラグを変更する。変えられたら true。失敗したときはエラーを表示して false。
+  /// 20261201 管理者の user_id とパスワードも送る（サーバで確かめる。豊田さん）
+  Future<bool> changePushNotifierUserDelete({
+    required int id,
+    required int isDelete,
+    required String adminUserId,
+    required String adminPassword,
+  }) async {
     final HttpClient client = ref.read(httpClientProvider);
 
     try {
-      await client.post(
+      final dynamic data = await client.post(
         path: APIPath.changePushNotifierUserDelete,
-        body: <String, dynamic>{'id': id, 'is_delete': isDelete},
+        body: <String, dynamic>{
+          'id': id,
+          'is_delete': isDelete,
+          'admin_user_id': adminUserId,
+          'admin_password': adminPassword,
+        },
       );
+      // 20261201 管理者の確かめで止められたときは、ここでは出さない（runWithAdminPassword がパスワードの画面に赤で出す）
+      if (adminGuardErrorMessage(data) != null) {
+        return false;
+      }
+      return true;
     } catch (e) {
       utility.showError('予期せぬエラーが発生しました');
+      return false;
     }
   }
 
