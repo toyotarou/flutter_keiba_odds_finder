@@ -742,16 +742,25 @@ class _PastRaceOddsTransitionAlertState extends ConsumerState<PastRaceOddsTransi
     // 新しい予想で「予想を出さなかった」レース。振り返りのピックアップ馬で合致を作らない
     final bool isNoPrediction =
         displayHorses.isEmpty && _mergeStatusMap[lookupKey] == 'undetermined' && (_predictionNewMap[lookupKey] ?? false);
-    final Set<int> hitHorseNums = displayHorses.isNotEmpty
-        ? displayHorses
-              .where((AiResponseRecommendHorseModel h) => (numToRankMap[h.num] ?? 99) <= 3)
-              .map((AiResponseRecommendHorseModel h) => h.num)
-              .toSet()
-        : ((introspectionModel == null || isNoPrediction)   // isNoPrediction を追加
-              ? <int>{}
-              : extractPickupNums(
-                  introspectionModel.introspection,
-                ).where((int n) => (numToRankMap[n] ?? 99) <= 3).toSet());
+    // 20261128: 振り返りのピックアップ馬で合致を作るのをやめた。
+    //   振り返りはレース後にAIが結果を見て書く文章で、ピックアップ馬はお客様に出した予想とは別物
+    //   （結果を知った上で選ぶため、3着以内の馬が入りやすい）。
+    //   先週以前のレースは、サーバーが毎週土曜に t_horse_odds_finder_races を空にするため AI 予想が返らず、
+    //   ここに落ちて「全レース3頭合致」のような実際と違う表示になっていた（11/23 東京）。
+    // final Set<int> hitHorseNums = displayHorses.isNotEmpty
+    //     ? displayHorses
+    //           .where((AiResponseRecommendHorseModel h) => (numToRankMap[h.num] ?? 99) <= 3)
+    //           .map((AiResponseRecommendHorseModel h) => h.num)
+    //           .toSet()
+    //     : ((introspectionModel == null || isNoPrediction)   // isNoPrediction を追加
+    //           ? <int>{}
+    //           : extractPickupNums(
+    //               introspectionModel.introspection,
+    //             ).where((int n) => (numToRankMap[n] ?? 99) <= 3).toSet());
+    final Set<int> hitHorseNums = displayHorses
+        .where((AiResponseRecommendHorseModel h) => (numToRankMap[h.num] ?? 99) <= 3)
+        .map((AiResponseRecommendHorseModel h) => h.num)
+        .toSet();
 
     final int matchedCount = hitHorseNums.length;
 
@@ -803,6 +812,16 @@ class _PastRaceOddsTransitionAlertState extends ConsumerState<PastRaceOddsTransi
       final RegExp pattern = RegExp(r'\d+頭中\d+頭が合致');
       if (pattern.hasMatch(resultText)) {
         adjustedResultText = resultText.replaceFirst(pattern, matchText);
+      }
+    }
+
+    // 20261128: AI 予想が取れないレースは、振り返りの「X頭中Y頭が合致」（予想とは別物）を出さない
+    if (resultText != null && displayHorses.isEmpty) {
+      final RegExp pattern = RegExp(r'\d+頭中\d+頭が合致');
+      if (pattern.hasMatch(resultText)) {
+        // AI 予想の取得が終わるまでは空にしておく（取得中の表示が下に出る）
+        final bool isAiFetched = _fetchedSecondAiDates.contains(date) && _secondAiTextMap.containsKey(lookupKey);
+        adjustedResultText = resultText.replaceFirst(pattern, isAiFetched ? '先週以前の予想は表示できません（修正中）' : '');
       }
     }
 

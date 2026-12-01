@@ -1676,7 +1676,17 @@ class _RaceContentPageState extends ConsumerState<RaceContentPage> with Controll
 
             // median != null && raceResultByRank.isNotEmpty
             if (hasBothTimings) ...<Widget>[
-              Row(
+              // @ANCHOR-20261201-FORECAST-BUTTON-TIMING  豊田さん 11/28 依頼（宿題8章）
+              //   AI予想は6分前オッズが取れたら裏で自動で始まるので、6分前の時点で「AI予想」「予想総括」を出すと、
+              //   押しても「まだ取得できていません」になって意味がおかしい。
+              //   この2つは「発走3分前を過ぎた（過去レース・発走時刻不明は残り0秒なので出る）」か
+              //   「このレースのAI予想がもう取れている」ときだけ出す。「過去データからの分析」は今までどおり。
+              //   残り秒数で出し分けるので、Row は残り秒数が変わるたびに組み直す。
+              ValueListenableBuilder<int>(
+                valueListenable: _remainingSecondsNotifier,
+                builder: (BuildContext _, int remainingSeconds, Widget? __) {
+                  final bool showForecastButtons = remainingSeconds <= 180 || _firstAiOk;
+                  return Row(
                 children: <Widget>[
                   Material(
                     key: _analysisButtonKey,
@@ -1717,6 +1727,7 @@ class _RaceContentPageState extends ConsumerState<RaceContentPage> with Controll
                     ),
                   ),
 
+                  if (showForecastButtons) ...<Widget>[
                   const SizedBox(width: 10),
 
                   Material(
@@ -1828,7 +1839,10 @@ class _RaceContentPageState extends ConsumerState<RaceContentPage> with Controll
                       ),
                     ),
                   ),
+                  ],
                 ],
+                  );
+                },
               ),
 
               const SizedBox(height: 10),

@@ -3,7 +3,7 @@
 // 概要         : サーバー API のパス一覧（enum）と、パス文字列への変換。
 // 作成者       : Hideyuki Toyoda
 // 作成日       : 2026-05-30
-// 最終更新日   : 2026-11-17
+// 最終更新日   : 2026-12-01
 // =============================================================================
 
 /// サーバー API のパス一覧。
@@ -51,6 +51,14 @@ enum APIPath {
   getHorseOddsFinderAiAnalysisByDate,   // 1日分のAI結果をまとめて取得
   getMyPushReceive,   // ホーム画面の「通知」スイッチ — 受信設定の取得
   changeMyPushReceive,   // ホーム画面の「通知」スイッチ — 受信/非受信の切替
+
+  // 会員番号（メールアドレスを持たない人）— 20261201
+  changePassword,   // パスワードの変更（初期パスワード 0000 からの変更など）
+  issueMemberNumber,   // 管理者：会員番号の発行
+  resetMemberPassword,   // 管理者：パスワードを 0000 に戻す
+  getMemberNumbers,   // 管理者：発行した会員番号の一覧
+  requestPasswordReset,   // パスワードをお忘れの方の受付（会員番号またはメールアドレス）
+  getPasswordResetRequestCount,   // 管理者：パスワードを戻してほしいというお願いの件数（赤い印）
 
 }
 
@@ -176,6 +184,20 @@ extension APIPathExtension on APIPath {
         return 'getMyPushReceive';
       case APIPath.changeMyPushReceive:
         return 'changeMyPushReceive';
+
+      // 会員番号（メールアドレスを持たない人）— 20261201
+      case APIPath.changePassword:
+        return 'changePassword';
+      case APIPath.issueMemberNumber:
+        return 'issueMemberNumber';
+      case APIPath.resetMemberPassword:
+        return 'resetMemberPassword';
+      case APIPath.getMemberNumbers:
+        return 'getMemberNumbers';
+      case APIPath.requestPasswordReset:
+        return 'requestPasswordReset';
+      case APIPath.getPasswordResetRequestCount:
+        return 'getPasswordResetRequestCount';
 
     }
   }

@@ -3,7 +3,7 @@
 // 概要         : ログイン画面。ユーザーIDとパスワードでログインし、新規登録画面へも進める。
 // 作成者       : Hideyuki Toyoda
 // 作成日       : 2026-06-18
-// 最終更新日   : 2026-11-17
+// 最終更新日   : 2026-12-01
 // =============================================================================
 
 import 'dart:async';
@@ -126,7 +126,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   decoration: const InputDecoration(
                     isDense: true,
                     contentPadding: EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-                    hintText: 'ユーザーID',
+                    // hintText: 'ユーザーID',   // 旧（20261201 まで）
+                    hintText: 'ユーザーID（会員番号）',
                     filled: true,
                     border: OutlineInputBorder(),
                     focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: Colors.white54)),
@@ -166,6 +167,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     style: ElevatedButton.styleFrom(backgroundColor: Colors.greenAccent.withOpacity(0.3)),
                     child: const Text('LOGIN'),
                   ),
+                // @ANCHOR-20261201-PASSWORD-RESET  パスワードをお忘れの方の受付
+                TextButton(
+                  onPressed: _isLoading
+                      ? null
+                      : () => showDialog<void>(
+                          context: context,
+                          builder: (BuildContext dialogContext) => const _ForgotPasswordDialog(),
+                        ),
+                  child: const Text('パスワードをお忘れの方はこちら', style: TextStyle(fontSize: 12, color: Colors.white70)),
+                ),
                 const SizedBox(height: 10),
               ],
             ),
@@ -221,6 +232,32 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           return;
         }
         errorConfirmDialog(context: context, title: 'エラー', content: 'メールアドレスの確認が完了していません。\n届いたメール内のリンクをクリックしてください。');
+      } else if (data['message'] == 'password_change_required') {
+        // @ANCHOR-20261201-MEMBER-NUMBER  初期パスワード（0000）のままなので、パスワードの変更を強制する（サーバもログインさせない）
+        if (!mounted) {
+          return;
+        }
+        final String? newPassword = await _showChangePasswordDialog(userId: userId, currentPassword: password);
+        if (newPassword != null && mounted) {
+          _passwordController.text = newPassword;
+          setState(() => _isLoading = false);
+          await _login();
+          return;
+        }
+      } else if (data['message'] == 'initial_password_expired') {
+        if (!mounted) {
+          return;
+        }
+        errorConfirmDialog(
+          context: context,
+          title: 'エラー',
+          content: '初期パスワード（0000）の有効期限（7日）が切れています。\n会員番号を受け取った方に、パスワードを戻すよう頼んでください。',
+        );
+      } else if (data['message'] == 'Too Many Attempts.') {
+        if (!mounted) {
+          return;
+        }
+        errorConfirmDialog(context: context, title: 'エラー', content: 'ログインの回数が多すぎます。\n1分ほど待ってから、もう一度お試しください。');
       } else {
         if (!mounted) {
           return;
@@ -237,5 +274,302 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         setState(() => _isLoading = false);
       }
     }
+  }
+
+  /// @ANCHOR-20261201-MEMBER-NUMBER  パスワード変更フォーム（初期パスワード 0000 でログインしたときに必ず出す）。
+  /// 変更できたら新しいパスワードを返す。閉じたら null。
+  //   入力欄の制御は、フォーム（_ChangePasswordDialog）の側で作って、閉じ終わってから破棄する
+  //   （ここで閉じた直後に破棄すると、閉じる動きの途中で「破棄した入力欄を使った」エラーになった・12/1 豊田さんの実機）。
+  Future<String?> _showChangePasswordDialog({required String userId, required String currentPassword}) {
+    // 画面の外を押せば閉じる（ほかのダイアログとそろえる。閉じてもサーバは 0000 のままではログインさせないので、変更の強制は崩れない）
+    return showDialog<String>(
+      context: context,
+      builder: (BuildContext dialogContext) => _ChangePasswordDialog(userId: userId, currentPassword: currentPassword),
+    );
+  }
+}
+
+/// @ANCHOR-20261201-MEMBER-NUMBER  パスワード変更フォーム。入力欄の制御はここで持ち、フォームが閉じ終わったときに破棄する。
+class _ChangePasswordDialog extends ConsumerStatefulWidget {
+  const _ChangePasswordDialog({required this.userId, required this.currentPassword});
+
+  final String userId;
+  final String currentPassword;
+
+  @override
+  ConsumerState<_ChangePasswordDialog> createState() => _ChangePasswordDialogState();
+}
+
+/// パスワード変更フォームの状態。
+class _ChangePasswordDialogState extends ConsumerState<_ChangePasswordDialog> {
+  final TextEditingController _newController = TextEditingController();
+  final TextEditingController _confirmController = TextEditingController();
+  String? _errorText;
+  bool _sending = false;
+
+  /// 入力欄の制御を破棄する（フォームが閉じ終わってから呼ばれる）。
+  @override
+  void dispose() {
+    _newController.dispose();
+    _confirmController.dispose();
+    super.dispose();
+  }
+
+  /// 新しいパスワードを確かめてから、サーバに送る。変更できたら新しいパスワードを返して閉じる。
+  Future<void> _submit() async {
+    final String newPassword = _newController.text.trim();
+    final String confirm = _confirmController.text.trim();
+    if (newPassword.length < 4) {
+      setState(() => _errorText = '新しいパスワードは4文字以上にしてください。');
+      return;
+    }
+    if (newPassword == '0000') {
+      setState(() => _errorText = '「0000」は使えません。別のパスワードにしてください。');
+      return;
+    }
+    if (newPassword != confirm) {
+      setState(() => _errorText = '確認用のパスワードが一致しません。');
+      return;
+    }
+    setState(() {
+      _sending = true;
+      _errorText = null;
+    });
+    try {
+      final HttpClient client = ref.read(httpClientProvider);
+      final Map<String, dynamic> data = (await client.post(
+        path: APIPath.changePassword,
+        body: <String, String>{
+          'user_id': widget.userId,
+          'current_password': widget.currentPassword,
+          'new_password': newPassword,
+        },
+      )) as Map<String, dynamic>;
+      if (!mounted) {
+        return;
+      }
+      if (data['success'] == true) {
+        Navigator.of(context).pop(newPassword);
+        return;
+      }
+      final String message = (data['message'] ?? '').toString();
+      setState(() {
+        _sending = false;
+        _errorText = switch (message) {
+          'initial_password_expired' => '初期パスワードの有効期限（7日）が切れています。会員番号を受け取った方に、パスワードを戻すよう頼んでください。',
+          'too_short' => '新しいパスワードは4文字以上にしてください。',
+          'same_password' => '「0000」と今のパスワードは使えません。',
+          'Too Many Attempts.' => '回数が多すぎます。1分ほど待ってから、もう一度お試しください。',
+          _ => 'パスワードを変更できませんでした。',
+        };
+      });
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _sending = false;
+        _errorText = '通信に失敗しました。通信環境を確認してください。';
+      });
+    }
+  }
+
+  /// パスワード変更フォームを組み立てる。
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: Colors.grey[900],
+      title: const Text('パスワードを変更してください', style: TextStyle(fontSize: 14, color: Colors.white)),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            const Text(
+              '初期パスワード（0000）のままでは使えません。\nご自身だけが知っているパスワード（4文字以上）に変えてください。',
+              style: TextStyle(fontSize: 12, color: Colors.white70),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _newController,
+              obscureText: true,
+              decoration: const InputDecoration(
+                isDense: true,
+                hintText: '新しいパスワード',
+                filled: true,
+                border: OutlineInputBorder(),
+              ),
+              style: const TextStyle(fontSize: 13, color: Colors.white),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _confirmController,
+              obscureText: true,
+              decoration: const InputDecoration(
+                isDense: true,
+                hintText: '新しいパスワード（確認のためもう一度）',
+                filled: true,
+                border: OutlineInputBorder(),
+              ),
+              style: const TextStyle(fontSize: 13, color: Colors.white),
+            ),
+            if (_errorText != null) ...<Widget>[
+              const SizedBox(height: 12),
+              Text(_errorText!, style: const TextStyle(fontSize: 12, color: Colors.redAccent)),
+            ],
+          ],
+        ),
+      ),
+      // 「キャンセル」は置かない（画面の外を押せば閉じるため。12/1 豊田さん「統一してくれ」）
+      actions: <Widget>[
+        if (_sending)
+          const Padding(
+            padding: EdgeInsets.all(8),
+            child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+          )
+        else
+          ElevatedButton(
+            onPressed: _submit,
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.greenAccent.withOpacity(0.3)),
+            child: const Text('変更'),
+          ),
+      ],
+    );
+  }
+}
+
+/// @ANCHOR-20261201-PASSWORD-RESET  パスワードをお忘れの方の受付。会員番号またはメールアドレスを入れて送る。
+///   メールアドレスの人には、パスワードを決め直すリンクがメールで届く。
+///   会員番号の人は、管理者がご本人を確かめてからパスワードを「0000」に戻す（自分で押しても戻らない＝乗っ取りを防ぐ）。
+///   入れた番号・アドレスが実在するかどうかは、画面に出さない。
+class _ForgotPasswordDialog extends ConsumerStatefulWidget {
+  const _ForgotPasswordDialog();
+
+  @override
+  ConsumerState<_ForgotPasswordDialog> createState() => _ForgotPasswordDialogState();
+}
+
+/// パスワードをお忘れの方の受付の状態。
+class _ForgotPasswordDialogState extends ConsumerState<_ForgotPasswordDialog> {
+  final TextEditingController _identifierController = TextEditingController();
+  String? _errorText;
+  bool _sending = false;
+  bool _done = false;
+
+  static const String _notice = 'パスワードを戻すまでに、3日ほどかかる場合があります。';
+
+  /// 入力欄の制御を破棄する（受付の画面が閉じ終わってから呼ばれる）。
+  @override
+  void dispose() {
+    _identifierController.dispose();
+    super.dispose();
+  }
+
+  /// 入れた会員番号またはメールアドレスをサーバに送る。
+  Future<void> _submit() async {
+    final String identifier = _identifierController.text.trim();
+    if (identifier.isEmpty) {
+      setState(() => _errorText = '会員番号またはメールアドレスを入れてください。');
+      return;
+    }
+    setState(() {
+      _sending = true;
+      _errorText = null;
+    });
+    try {
+      final HttpClient client = ref.read(httpClientProvider);
+      final Map<String, dynamic> data = (await client.post(
+        path: APIPath.requestPasswordReset,
+        body: <String, String>{'identifier': identifier},
+      )) as Map<String, dynamic>;
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _sending = false;
+        if (data['success'] == true) {
+          _done = true;
+        } else {
+          _errorText = ((data['message'] ?? '').toString() == 'Too Many Attempts.')
+              ? '回数が多すぎます。1分ほど待ってから、もう一度お試しください。'
+              : '受け付けられませんでした。もう一度お試しください。';
+        }
+      });
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _sending = false;
+        _errorText = '通信に失敗しました。通信環境を確認してください。';
+      });
+    }
+  }
+
+  /// 受付の画面を組み立てる（送る前は入力欄、送った後は受け付けた案内）。
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: Colors.grey[900],
+      title: Text(
+        _done ? '受け付けました' : 'パスワードをお忘れの方',
+        style: const TextStyle(fontSize: 14, color: Colors.white),
+      ),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            if (_done) ...<Widget>[
+              const Text(
+                'メールアドレスの方：届いたメールのリンクから、新しいパスワードを決めてください（リンクの有効期限は24時間です）。\n\n'
+                '会員番号の方：管理者がご本人を確認してから、パスワードを「0000」に戻します。戻ったら、会員番号と「0000」でログインして、新しいパスワードを決めてください。',
+                style: TextStyle(fontSize: 12, color: Colors.white70),
+              ),
+              const SizedBox(height: 12),
+              const Text(_notice, style: TextStyle(fontSize: 12, color: Colors.yellowAccent)),
+            ] else ...<Widget>[
+              const Text(
+                '会員番号またはメールアドレスを入れて、「送信」を押してください。',
+                style: TextStyle(fontSize: 12, color: Colors.white70),
+              ),
+              const SizedBox(height: 8),
+              const Text(_notice, style: TextStyle(fontSize: 12, color: Colors.yellowAccent)),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _identifierController,
+                decoration: const InputDecoration(
+                  isDense: true,
+                  hintText: '会員番号またはメールアドレス',
+                  filled: true,
+                  border: OutlineInputBorder(),
+                ),
+                style: const TextStyle(fontSize: 13, color: Colors.white),
+              ),
+              if (_errorText != null) ...<Widget>[
+                const SizedBox(height: 12),
+                Text(_errorText!, style: const TextStyle(fontSize: 12, color: Colors.redAccent)),
+              ],
+            ],
+          ],
+        ),
+      ),
+      // 「やめる」「閉じる」は置かない（画面の外を押せば閉じるため。12/1 豊田さん）
+      actions: <Widget>[
+        if (!_done) ...<Widget>[
+          if (_sending)
+            const Padding(
+              padding: EdgeInsets.all(8),
+              child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+            )
+          else
+            ElevatedButton(
+              onPressed: _submit,
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.greenAccent.withOpacity(0.3)),
+              child: const Text('送信'),
+            ),
+        ],
+      ],
+    );
   }
 }

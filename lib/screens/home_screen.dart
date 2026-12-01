@@ -4,7 +4,7 @@
 //                左のメニューから各画面を開く。WebSocket でオッズ更新を受け取り、該当レースだけ取り直す。
 // 作成者       : Hideyuki Toyoda
 // 作成日       : 2026-05-30
-// 最終更新日   : 2026-11-25
+// 最終更新日   : 2026-12-01
 // =============================================================================
 
 import 'dart:async';
@@ -15,6 +15,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../controllers/app_param/app_param.dart';
 import '../controllers/controllers_mixin.dart';
+import '../data/http/client.dart';
+import '../data/http/path.dart';
 import '../extensions/extensions.dart';
 import '../models/ai_analysis_model.dart';
 import '../models/developer_news_model.dart';
@@ -969,14 +971,58 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with ControllersMixin<H
 
             if (appParamState.keepLoginUserMap[widget.loggedInUserId] != null &&
                 appParamState.keepLoginUserMap[widget.loggedInUserId]!.isAdmin == 1) ...<Widget>[
-              ElevatedButton(
-                onPressed: () {
-                  OddsFinderDialog(
-                    context: context,
-                    widget: AdminMenuAlert(loggedInUserId: widget.loggedInUserId),
+              // ElevatedButton(
+              //   onPressed: () {
+              //     OddsFinderDialog(
+              //       context: context,
+              //       widget: AdminMenuAlert(loggedInUserId: widget.loggedInUserId),
+              //     );
+              //   },
+              //   child: const Text('管理'),
+              // ),   // 旧（20261201 まで）
+              // @ANCHOR-20261201-PASSWORD-RESET  パスワードを戻してほしいというお願いがあれば、「管理」に赤い印（件数）を出す
+              //   左のメニューを開くたびに件数を読む。読めないときは印を出さない。
+              FutureBuilder<int>(
+                future: () async {
+                  try {
+                    final Map<String, dynamic> data = (await ref
+                        .read(httpClientProvider)
+                        .get(path: APIPath.getPasswordResetRequestCount)) as Map<String, dynamic>;
+                    return (data['count'] as num?)?.toInt() ?? 0;
+                  } catch (_) {
+                    return 0;
+                  }
+                }(),
+                builder: (BuildContext context, AsyncSnapshot<int> snapshot) {
+                  final int count = snapshot.data ?? 0;
+                  return Stack(
+                    clipBehavior: Clip.none,
+                    children: <Widget>[
+                      ElevatedButton(
+                        onPressed: () {
+                          OddsFinderDialog(
+                            context: context,
+                            widget: AdminMenuAlert(loggedInUserId: widget.loggedInUserId),
+                          );
+                        },
+                        child: const Text('管理'),
+                      ),
+                      if (count > 0)
+                        Positioned(
+                          top: -6,
+                          right: -6,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(color: Colors.red, borderRadius: BorderRadius.circular(10)),
+                            child: Text(
+                              '$count',
+                              style: const TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        ),
+                    ],
                   );
                 },
-                child: const Text('管理'),
               ),
 
               const SizedBox(height: 20),
