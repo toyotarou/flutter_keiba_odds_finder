@@ -29,6 +29,13 @@ class MemberNumberAlert extends ConsumerStatefulWidget {
 class _MemberNumberAlertState extends ConsumerState<MemberNumberAlert> {
   final TextEditingController _adminPasswordController = TextEditingController();
 
+  /// 会員番号の絞り込み（前方一致。12/1 豊田さん）
+  final TextEditingController _filterController = TextEditingController();
+  String _filter = '';
+
+  /// パスワードを戻してほしいというお願いがある会員だけを出すか（会員が増えたときに探しやすくする・12/1 豊田さん）
+  bool _onlyResetRequested = false;
+
   /// 確かめ済みの管理者のパスワード（この画面を開いている間だけ覚える）。
   String? _adminPassword;
 
@@ -45,7 +52,10 @@ class _MemberNumberAlertState extends ConsumerState<MemberNumberAlert> {
   /// 入力欄を破棄する。
   @override
   void dispose() {
+    // 画面を閉じたらキーボードも閉じる（閉じた後もキーボードが出たままになっていた・12/1 豊田さんの実機）
+    FocusManager.instance.primaryFocus?.unfocus();
     _adminPasswordController.dispose();
+    _filterController.dispose();
     super.dispose();
   }
 
@@ -82,13 +92,11 @@ class _MemberNumberAlertState extends ConsumerState<MemberNumberAlert> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        const Text(
-          '会員番号を発行するには、ご自身（管理者）のパスワードを入れてください。',
-          style: TextStyle(fontSize: 12, color: Colors.white70),
-        ),
+        const Text('会員番号を発行するには、ご自身（管理者）のパスワードを入れてください。', style: TextStyle(fontSize: 12, color: Colors.white70)),
         const SizedBox(height: 12),
         TextField(
           controller: _adminPasswordController,
+          onTapOutside: (PointerDownEvent event) => FocusManager.instance.primaryFocus?.unfocus(),
           obscureText: true,
           decoration: const InputDecoration(
             isDense: true,
@@ -98,6 +106,16 @@ class _MemberNumberAlertState extends ConsumerState<MemberNumberAlert> {
           ),
           style: const TextStyle(fontSize: 13, color: Colors.white),
         ),
+        const SizedBox(height: 12),
+
+        // 豊田さんの簡単入力（login_screen.dart の「toyoda」ボタンと同じ。12/1 豊田さん依頼）。販売の前に必ず消す
+        ElevatedButton(
+          onPressed: () {
+            _adminPasswordController.text = 'hidechy4819';
+          },
+          child: const Text('toyoda'),
+        ),
+
         const SizedBox(height: 12),
         if (_errorText != null) ...<Widget>[
           Text(_errorText!, style: const TextStyle(fontSize: 12, color: Colors.redAccent)),
@@ -145,25 +163,92 @@ class _MemberNumberAlertState extends ConsumerState<MemberNumberAlert> {
           Text(_errorText!, style: const TextStyle(fontSize: 12, color: Colors.redAccent)),
         ],
 
-        if (_lastMemberNumber != null) ...<Widget>[
-          const SizedBox(height: 16),
-          _buildLastIssued(),
-        ],
+        if (_lastMemberNumber != null) ...<Widget>[const SizedBox(height: 16), _buildLastIssued()],
 
         const SizedBox(height: 24),
         const Text('発行した会員番号', style: TextStyle(fontSize: 12)),
         Divider(color: Colors.white.withValues(alpha: 0.4)),
+        // パスワードを戻してほしいというお願いがある会員だけに絞るボタン（件数つき。お願いが無いときは押せない）
+        Builder(
+          builder: (BuildContext context) {
+            final int requestCount = _members.where((Map<String, dynamic> m) => m['reset_requested_at'] != null).length;
+            return SizedBox(
+              width: double.infinity,
+              child: OutlinedButton(
+                onPressed: (requestCount == 0 && !_onlyResetRequested)
+                    ? null
+                    : () => setState(() => _onlyResetRequested = !_onlyResetRequested),
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: _onlyResetRequested ? Colors.redAccent.withValues(alpha: 0.3) : null,
+                  side: BorderSide(color: requestCount > 0 ? Colors.redAccent : Colors.white24),
+                ),
+                child: Text(
+                  _onlyResetRequested ? 'すべての会員番号を表示' : 'パスワードを戻すユーザーだけを表示（$requestCount件）',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: requestCount > 0 || _onlyResetRequested ? Colors.redAccent : Colors.white38,
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: 8),
+        // 会員番号の絞り込み：入れた数字で始まる会員番号だけを一覧に出す（前方一致）
+        TextField(
+          controller: _filterController,
+          onTapOutside: (PointerDownEvent event) => FocusManager.instance.primaryFocus?.unfocus(),
+          keyboardType: TextInputType.number,
+          inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly],
+          decoration: InputDecoration(
+            isDense: true,
+            hintText: '会員番号で絞り込み（頭から入力）',
+            filled: true,
+            border: const OutlineInputBorder(),
+            prefixIcon: const Icon(Icons.search, size: 18),
+            suffixIcon: _filter.isEmpty
+                ? null
+                : IconButton(
+                    icon: const Icon(Icons.clear, size: 18),
+                    onPressed: () {
+                      _filterController.clear();
+                      setState(() => _filter = '');
+                    },
+                  ),
+          ),
+          style: const TextStyle(fontSize: 13, color: Colors.white),
+          onChanged: (String v) => setState(() => _filter = v.trim()),
+        ),
+        const SizedBox(height: 12),
+
+        // if (_members.isEmpty)
+        //   const Text('まだありません', style: TextStyle(fontSize: 12, color: Colors.white54))
+        // else
+        //   ..._members.map(_buildMemberRow),   // 旧（20261201 11:30 まで）
         if (_members.isEmpty)
           const Text('まだありません', style: TextStyle(fontSize: 12, color: Colors.white54))
+        else if (_filteredMembers.isEmpty)
+          const Text('当てはまる会員番号はありません', style: TextStyle(fontSize: 12, color: Colors.white54))
         else
-          ..._members.map(_buildMemberRow),
+          ..._filteredMembers.map(_buildMemberRow),
       ],
     );
   }
 
+  /// 絞り込みの数字で始まる会員番号だけ（何も入れていなければ全部）。
+  // List<Map<String, dynamic>> get _filteredMembers => _filter.isEmpty
+  //     ? _members
+  //     : _members.where((Map<String, dynamic> m) => (m['user_id'] ?? '').toString().startsWith(_filter)).toList();   // 旧（20261201 11:37 まで）
+  /// 「お願いだけ」を押していれば、お願いがある会員だけに絞る。
+  List<Map<String, dynamic>> get _filteredMembers => _members
+      .where((Map<String, dynamic> m) => _filter.isEmpty || (m['user_id'] ?? '').toString().startsWith(_filter))
+      .where((Map<String, dynamic> m) => !_onlyResetRequested || m['reset_requested_at'] != null)
+      .toList();
+
   /// 直前に発行（または戻した）会員番号を大きく出し、LINE に貼れるようにコピーのボタンを付ける。
   Widget _buildLastIssued() {
-    final String text = '馬眼力の会員番号：$_lastMemberNumber\n'
+    final String text =
+        '馬眼力の会員番号：$_lastMemberNumber\n'
         '初期パスワード：0000\n'
         '最初のログインで、ご自身のパスワードに変えてください。\n'
         '（0000 は $_lastExpiresAt まで使えます）';
@@ -191,9 +276,9 @@ class _MemberNumberAlertState extends ConsumerState<MemberNumberAlert> {
             onPressed: () async {
               await Clipboard.setData(ClipboardData(text: text));
               if (mounted) {
-                ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                  const SnackBar(content: Text('コピーしました。LINE などに貼り付けて伝えてください。')),
-                );
+                ScaffoldMessenger.maybeOf(
+                  context,
+                )?.showSnackBar(const SnackBar(content: Text('コピーしました。LINE などに貼り付けて伝えてください。')));
               }
             },
             icon: const Icon(Icons.copy, size: 16),
@@ -224,11 +309,16 @@ class _MemberNumberAlertState extends ConsumerState<MemberNumberAlert> {
       _ => Colors.white54,
     };
 
+    // return Container(
+    //   decoration: BoxDecoration(
+    //     border: Border(bottom: BorderSide(color: Colors.white.withValues(alpha: 0.3))),
+    //   ),
+    //   padding: const EdgeInsets.symmetric(vertical: 8),   // 旧（20261201 11:28 まで）
+    // 1件ずつ黒い背景で囲む（ダイアログの中で後ろが透けて見にくいため。terms_alert.dart と同じ囲み方。12/1 豊田さん）
     return Container(
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: Colors.white.withValues(alpha: 0.3))),
-      ),
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      margin: const EdgeInsets.all(3),
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.5)),
       child: Row(
         children: <Widget>[
           Expanded(
@@ -267,10 +357,7 @@ class _MemberNumberAlertState extends ConsumerState<MemberNumberAlert> {
         ),
         // 「キャンセル」は置かない（画面の外を押せば閉じるため。12/1 豊田さん「統一してくれ」）
         actions: <Widget>[
-          ElevatedButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('実行'),
-          ),
+          ElevatedButton(onPressed: () => Navigator.of(dialogContext).pop(true), child: const Text('実行')),
         ],
       ),
     );
@@ -283,14 +370,16 @@ class _MemberNumberAlertState extends ConsumerState<MemberNumberAlert> {
   Future<Map<String, dynamic>?> _post(APIPath path, {String? adminPassword, Map<String, String>? extra}) async {
     try {
       final HttpClient client = ref.read(httpClientProvider);
-      final Map<String, dynamic> data = (await client.post(
-        path: path,
-        body: <String, String>{
-          'admin_user_id': widget.loggedInUserId,
-          'admin_password': adminPassword ?? _adminPassword ?? '',
-          ...?extra,
-        },
-      )) as Map<String, dynamic>;
+      final Map<String, dynamic> data =
+          (await client.post(
+                path: path,
+                body: <String, String>{
+                  'admin_user_id': widget.loggedInUserId,
+                  'admin_password': adminPassword ?? _adminPassword ?? '',
+                  ...?extra,
+                },
+              ))
+              as Map<String, dynamic>;
       return data;
     } catch (_) {
       return null;
@@ -329,9 +418,7 @@ class _MemberNumberAlertState extends ConsumerState<MemberNumberAlert> {
           _adminPassword = adminPassword;
           _adminPasswordController.clear();
         }
-        _members = ((data['data'] as List<dynamic>?) ?? <dynamic>[])
-            .whereType<Map<String, dynamic>>()
-            .toList();
+        _members = ((data['data'] as List<dynamic>?) ?? <dynamic>[]).whereType<Map<String, dynamic>>().toList();
       } else {
         _errorText = _messageOf(data, '一覧を読めませんでした。');
       }
@@ -369,7 +456,10 @@ class _MemberNumberAlertState extends ConsumerState<MemberNumberAlert> {
       _isBusy = true;
       _errorText = null;
     });
-    final Map<String, dynamic>? data = await _post(APIPath.resetMemberPassword, extra: <String, String>{'user_id': userId});
+    final Map<String, dynamic>? data = await _post(
+      APIPath.resetMemberPassword,
+      extra: <String, String>{'user_id': userId},
+    );
     if (!mounted) {
       return;
     }

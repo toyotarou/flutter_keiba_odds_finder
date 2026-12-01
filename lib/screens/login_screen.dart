@@ -310,6 +310,7 @@ class _ChangePasswordDialogState extends ConsumerState<_ChangePasswordDialog> {
   /// 入力欄の制御を破棄する（フォームが閉じ終わってから呼ばれる）。
   @override
   void dispose() {
+    FocusManager.instance.primaryFocus?.unfocus();   // 閉じたらキーボードも閉じる
     _newController.dispose();
     _confirmController.dispose();
     super.dispose();
@@ -392,6 +393,7 @@ class _ChangePasswordDialogState extends ConsumerState<_ChangePasswordDialog> {
             const SizedBox(height: 16),
             TextField(
               controller: _newController,
+              onTapOutside: (PointerDownEvent event) => FocusManager.instance.primaryFocus?.unfocus(),
               obscureText: true,
               decoration: const InputDecoration(
                 isDense: true,
@@ -404,6 +406,7 @@ class _ChangePasswordDialogState extends ConsumerState<_ChangePasswordDialog> {
             const SizedBox(height: 12),
             TextField(
               controller: _confirmController,
+              onTapOutside: (PointerDownEvent event) => FocusManager.instance.primaryFocus?.unfocus(),
               obscureText: true,
               decoration: const InputDecoration(
                 isDense: true,
@@ -461,6 +464,7 @@ class _ForgotPasswordDialogState extends ConsumerState<_ForgotPasswordDialog> {
   /// 入力欄の制御を破棄する（受付の画面が閉じ終わってから呼ばれる）。
   @override
   void dispose() {
+    FocusManager.instance.primaryFocus?.unfocus();   // 閉じたらキーボードも閉じる
     _identifierController.dispose();
     super.dispose();
   }
@@ -538,6 +542,7 @@ class _ForgotPasswordDialogState extends ConsumerState<_ForgotPasswordDialog> {
               const SizedBox(height: 16),
               TextField(
                 controller: _identifierController,
+                onTapOutside: (PointerDownEvent event) => FocusManager.instance.primaryFocus?.unfocus(),
                 decoration: const InputDecoration(
                   isDense: true,
                   hintText: '会員番号またはメールアドレス',
