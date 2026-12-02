@@ -171,8 +171,8 @@ class LoginUser extends _$LoginUser {
     }
   }
 
-  /// @ANCHOR-20261201-COURSE-CHANGE  指定したユーザーのコース（standard / medium / premium / eternal）と有効期限を変更する。
-  /// [expiresDate] は YYYY-MM-DD（その日の終わりまで見られる）。空なら期限なし。eternal のときはサーバが期限を触らない。
+  /// @ANCHOR-20261201-COURSE-CHANGE  指定したユーザーのコース（standard / medium / premium / special）と有効期限を変更する。
+  /// [expiresDate] は YYYY-MM-DD（その日の終わりまで見られる）。空なら期限なし。special のときはサーバが期限を触らない。
   /// 変えられたら true。失敗したときはエラーを表示して false。
   /// 20261201 管理者の user_id とパスワードも送る（サーバで確かめる。豊田さん）
   Future<bool> changeCourse({

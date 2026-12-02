@@ -236,8 +236,8 @@ class _RaceContentPageState extends ConsumerState<RaceContentPage> with Controll
   /// @ANCHOR-20261201-COURSE-FORECAST  ログイン中の人のコース（一覧がまだ届いていないときは null）。
   String? get _loginCourse => appParamState.keepLoginUserMap[_loggedInUserId]?.displayCourse;
 
-  /// premium・eternal の人か（「AI予想」「予想総括」に、今まで通りの AI の中身を出す）。
-  bool get _isPremiumCourse => _loginCourse == 'premium' || _loginCourse == 'eternal';
+  /// premium・special の人か（「AI予想」「予想総括」に、今まで通りの AI の中身を出す）。
+  bool get _isPremiumCourse => _loginCourse == 'premium' || _loginCourse == 'special';
 
   /// medium の人か（「AI予想」「予想総括」に、サーバで計算した候補馬を出す）。
   bool get _isMediumCourse => _loginCourse == 'medium';
@@ -1472,7 +1472,7 @@ class _RaceContentPageState extends ConsumerState<RaceContentPage> with Controll
             const SizedBox(width: 20),
 
             // 「AI予想」アラートと同じ候補馬（_aiForecastScoreMap）にバッジを出す
-            // 20261201 AI のバッジは premium・eternal の人だけ（medium・standard には AI の中身を出さない）
+            // 20261201 AI のバッジは premium・special の人だけ（medium・standard には AI の中身を出さない）
             if (_isPremiumCourse && horse != null && _aiForecastScoreMap.containsKey(horse.num)) ...<Widget>[
               Stack(
                 children: <Widget>[
@@ -1606,7 +1606,7 @@ class _RaceContentPageState extends ConsumerState<RaceContentPage> with Controll
                     ],
                   ),
                 ),
-                // 20261201 馬眼力指数は premium・eternal の人だけに出す（よっしーさん 12/1 指摘 002：スタンダード・ミディアムでは使わない・出さない）
+                // 20261201 馬眼力指数は premium・special の人だけに出す（よっしーさん 12/1 指摘 002：スタンダード・ミディアムでは使わない・出さない）
                 // if (_baganrikiIndexMap[element.num] != null) ...<Widget>[
                 if (_isPremiumCourse && _baganrikiIndexMap[element.num] != null) ...<Widget>[
                   Positioned(
@@ -1750,7 +1750,7 @@ class _RaceContentPageState extends ConsumerState<RaceContentPage> with Controll
                 valueListenable: _remainingSecondsNotifier,
                 builder: (BuildContext _, int remainingSeconds, Widget? __) {
                   // @ANCHOR-20261201-COURSE-FORECAST  コースで出し分ける（豊田さん 12/1）
-                  //   premium・eternal：今まで通り（3分前を過ぎた、または AI予想が取れているとき）。中身も今まで通り
+                  //   premium・special：今まで通り（3分前を過ぎた、または AI予想が取れているとき）。中身も今まで通り
                   //   medium：同じ2つのボタンを出し、中身をサーバで計算した候補馬に入れ替える（6分前のオッズがあれば出す）
                   //   standard（空欄を含む）：2つとも出さない
                   // final bool showForecastButtons = remainingSeconds <= 180 || _firstAiOk;   // 旧（20261201 まで）

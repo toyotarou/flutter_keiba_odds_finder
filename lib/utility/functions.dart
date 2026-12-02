@@ -146,9 +146,9 @@ Color raceRankColor(int? rank, {double alpha = 0.5, Color fallback = Colors.tran
 };
 
 /// @ANCHOR-20261201-COURSE-COLOR  コースの色（ホーム画面右上の枠・利用者リストのコースのボタンで使う）。
-/// eternal＝赤系、premium＝1着の色、medium＝2着の色、standard（空欄を含む）＝3着の色（豊田さん 12/1）。
+/// special＝赤系、premium＝1着の色、medium＝2着の色、standard（空欄を含む）＝3着の色（豊田さん 12/1）。
 Color courseColor(String course, {double alpha = 0.5}) => switch (course) {
-  'eternal' => Colors.redAccent.withValues(alpha: alpha),
+  'special' => Colors.redAccent.withValues(alpha: alpha),
   'premium' => raceRankColor(1, alpha: alpha),
   'medium' => raceRankColor(2, alpha: alpha),
   _ => raceRankColor(3, alpha: alpha),

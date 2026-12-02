@@ -181,6 +181,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with ControllersMixin<H
   void initState() {
     super.initState();
 
+    // @ANCHOR-20261203-RACE-OVERLAY-RESET  前のログインのときの「隠す」の印が残っていると、レース選択オーバーレイが出ないので、最初に戻す（豊田さん 12/3）
+    resetRaceOverlayHidden();
+
     raceOverlayHiddenNotifier.addListener(_onRaceOverlayHiddenChanged);
 
     scheduleNotifier.getAllScheduleData();
@@ -925,7 +928,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with ControllersMixin<H
                                 Container(
                                   padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 10),
                                   decoration: BoxDecoration(
-                                    // eternal＝赤系・premium＝1着・medium＝2着・standard＝3着（functions.dart の courseColor。利用者リストと同じ色）
+                                    // special＝赤系・premium＝1着・medium＝2着・standard＝3着（functions.dart の courseColor。利用者リストと同じ色）
                                     color: courseColor(
                                       appParamState.keepLoginUserMap[widget.loggedInUserId]!.displayCourse,
                                     ),
@@ -980,7 +983,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with ControllersMixin<H
                     ],
 
                     // @ANCHOR-20261201-COURSE-EXPIRED  有効期限が切れた人・期限が入っていない人には、レースの中身の代わりに案内を出す
-                    //   （eternal は期限に関係なく見られる。利用者の一覧がまだ届いていないときは、今まで通り）
+                    //   （special は期限に関係なく見られる。利用者の一覧がまだ届いていないときは、今まで通り）
                     if (_raceTabs.isNotEmpty && _isCourseInactive)
                       Expanded(child: _buildCourseInactiveNotice())
                     else if (_raceTabs.isNotEmpty)
@@ -1071,38 +1074,40 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with ControllersMixin<H
     );
   }
 
-  /// 20261201 medium の候補馬の一覧に使う日付・会場のうち、そろっていないものの説明を返す。全部そろっていれば空。（豊田さん）
-  List<String> _mediumSelectionMissingItems() {
-    final String date = appParamState.selectedScheduleDate;
-    final String kbd = appParamState.selectedScheduleKaisuuBashoDay;
-    final ({String kaisuu, String basho, String day}) parts = parseKbdParts(kbd);
-    final List<String> missing = <String>[];
-    if (date.isEmpty) {
-      missing.add('・日付が選ばれていません。');
-    }
-    if (parts.kaisuu.isEmpty || parts.basho.isEmpty || parts.day.isEmpty) {
-      missing.add('・会場が選ばれていません。');
-    }
-    if (missing.isEmpty && (appParamState.keepRaceMap['${date}_$kbd'] ?? <RaceModel>[]).isEmpty) {
-      missing.add('・この日付・会場のレース一覧がまだ読み込まれていません。');
-    }
-    return missing;
-  }
+  // 20261203 日付・会場はダイアログの中で選ぶ形にしたので使わない（豊田さん）
+  // /// 20261201 medium の候補馬の一覧に使う日付・会場のうち、そろっていないものの説明を返す。全部そろっていれば空。（豊田さん）
+  // List<String> _mediumSelectionMissingItems() {
+  //   final String date = appParamState.selectedScheduleDate;
+  //   final String kbd = appParamState.selectedScheduleKaisuuBashoDay;
+  //   final ({String kaisuu, String basho, String day}) parts = parseKbdParts(kbd);
+  //   final List<String> missing = <String>[];
+  //   if (date.isEmpty) {
+  //     missing.add('・日付が選ばれていません。');
+  //   }
+  //   if (parts.kaisuu.isEmpty || parts.basho.isEmpty || parts.day.isEmpty) {
+  //     missing.add('・会場が選ばれていません。');
+  //   }
+  //   if (missing.isEmpty && (appParamState.keepRaceMap['${date}_$kbd'] ?? <RaceModel>[]).isEmpty) {
+  //     missing.add('・この日付・会場のレース一覧がまだ読み込まれていません。');
+  //   }
+  //   return missing;
+  // }
 
-  /// 20261201 medium の候補馬の行の右に出す2行（日付・会場）。そろっていないものは「日付なし」「会場なし」。（豊田さん）
-  List<String> _mediumSelectionTargetLines() {
-    final String date = appParamState.selectedScheduleDate;
-    // 20261201 kbd の会場はコード（08 など）なので、会場ボタンで選んだときの名前（例：5回 京都 8日）を、空白を詰めて使う（豊田さん）
-    // final ({String kaisuu, String basho, String day}) parts = parseKbdParts(appParamState.selectedScheduleKaisuuBashoDay);
-    // final String placeText = (parts.kaisuu.isEmpty || parts.basho.isEmpty || parts.day.isEmpty)
-    //     ? '会場なし'
-    //     : '${parts.kaisuu}回${parts.basho}${parts.day}日目';
-    final String placeName = appParamState.selectedScheduleKaisuuBashoDayName.replaceAll(' ', '');
-    final String placeText = (appParamState.selectedScheduleKaisuuBashoDay.isEmpty || placeName.isEmpty)
-        ? '会場なし'
-        : placeName;
-    return <String>[if (date.isEmpty) '日付なし' else date, placeText];
-  }
+  // 20261203 日付・会場はダイアログの中で選ぶ形にしたので使わない（豊田さん）
+  // /// 20261201 medium の候補馬の行の右に出す2行（日付・会場）。そろっていないものは「日付なし」「会場なし」。（豊田さん）
+  // List<String> _mediumSelectionTargetLines() {
+  //   final String date = appParamState.selectedScheduleDate;
+  //   // 20261201 kbd の会場はコード（08 など）なので、会場ボタンで選んだときの名前（例：5回 京都 8日）を、空白を詰めて使う（豊田さん）
+  //   // final ({String kaisuu, String basho, String day}) parts = parseKbdParts(appParamState.selectedScheduleKaisuuBashoDay);
+  //   // final String placeText = (parts.kaisuu.isEmpty || parts.basho.isEmpty || parts.day.isEmpty)
+  //   //     ? '会場なし'
+  //   //     : '${parts.kaisuu}回${parts.basho}${parts.day}日目';
+  //   final String placeName = appParamState.selectedScheduleKaisuuBashoDayName.replaceAll(' ', '');
+  //   final String placeText = (appParamState.selectedScheduleKaisuuBashoDay.isEmpty || placeName.isEmpty)
+  //       ? '会場なし'
+  //       : placeName;
+  //   return <String>[if (date.isEmpty) '日付なし' else date, placeText];
+  // }
 
   // 20261201 行の下に「日付　会場　レース数」を出すのはやめた（豊田さん「0レース、はいらない」）
   // /// 20261201 medium の候補馬の行の下に出す文（例：2026-11-29　5回東京8日目　12レース）。（豊田さん）
@@ -1256,39 +1261,50 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with ControllersMixin<H
                       onTap: () => OddsFinderDialog(context: context, widget: const DeveloperNewsMinutesDisplayAlert()),
                     ),
 
-                    // @ANCHOR-20261201-MEDIUM-SELECTION-ADMIN  medium の候補馬の一覧。eternal で管理者の人だけに出す（豊田さん 12/1）
+                    // @ANCHOR-20261201-MEDIUM-SELECTION-ADMIN  medium の候補馬の一覧。special で管理者の人だけに出す（豊田さん 12/1）
                     //   今選んでいる日付・会場の全レースについて、medium の人が見ている候補馬と理由を並べる
-                    if (appParamState.keepLoginUserMap[widget.loggedInUserId]?.displayCourse == 'eternal') ...<Widget>[
+                    if (appParamState.keepLoginUserMap[widget.loggedInUserId]?.displayCourse == 'special') ...<Widget>[
+                      // @ANCHOR-20261203-MEDIUM-LIST-PICKER  日付・会場は、開いたダイアログの中で選ぶ形にした（豊田さん 12/3）。
+                      //   行の右の日付・会場の表示と、そろっていないときのエラーはやめた（下にコメントで残す）。
                       _buildDrawerRow(
                         label: 'medium の候補馬',
-                        // 20261201 右に、表示に使う日付・会場を縦に黄色で出す（豊田さん）
-                        trailing: Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: _mediumSelectionTargetLines()
-                              .map(
-                                (String line) =>
-                                    Text(line, style: const TextStyle(fontSize: 10, color: Colors.yellowAccent)),
-                              )
-                              .toList(),
+                        onTap: () => OddsFinderDialog(
+                          context: context,
+                          hideRaceOverlay: true,
+                          widget: MediumSelectionListAlert(loggedInUserId: widget.loggedInUserId),
                         ),
-                        // 20261201 日付・会場・レース一覧がそろっていないときは、一覧を開かずにエラーを出す（豊田さん）
-                        onTap: () {
-                          final List<String> missing = _mediumSelectionMissingItems();
-                          if (missing.isNotEmpty) {
-                            errorConfirmDialog(
-                              context: context,
-                              title: 'medium の候補馬を表示できません',
-                              content: missing.join('\n'),
-                            );
-                            return;
-                          }
-                          OddsFinderDialog(
-                            context: context,
-                            hideRaceOverlay: true,
-                            widget: MediumSelectionListAlert(loggedInUserId: widget.loggedInUserId),
-                          );
-                        },
                       ),
+                      // 旧（20261203 まで）
+                      // _buildDrawerRow(
+                      //   label: 'medium の候補馬',
+                      //   // 20261201 右に、表示に使う日付・会場を縦に黄色で出す（豊田さん）
+                      //   trailing: Column(
+                      //     crossAxisAlignment: CrossAxisAlignment.end,
+                      //     children: _mediumSelectionTargetLines()
+                      //         .map(
+                      //           (String line) =>
+                      //               Text(line, style: const TextStyle(fontSize: 10, color: Colors.yellowAccent)),
+                      //         )
+                      //         .toList(),
+                      //   ),
+                      //   // 20261201 日付・会場・レース一覧がそろっていないときは、一覧を開かずにエラーを出す（豊田さん）
+                      //   onTap: () {
+                      //     final List<String> missing = _mediumSelectionMissingItems();
+                      //     if (missing.isNotEmpty) {
+                      //       errorConfirmDialog(
+                      //         context: context,
+                      //         title: 'medium の候補馬を表示できません',
+                      //         content: missing.join('\n'),
+                      //       );
+                      //       return;
+                      //     }
+                      //     OddsFinderDialog(
+                      //       context: context,
+                      //       hideRaceOverlay: true,
+                      //       widget: MediumSelectionListAlert(loggedInUserId: widget.loggedInUserId),
+                      //     );
+                      //   },
+                      // ),
                       // 20261201 行の下に出すのはやめて、行の右に出すことにした（豊田さん）
                       // Padding(
                       //   padding: const EdgeInsets.only(left: 63, right: 8),

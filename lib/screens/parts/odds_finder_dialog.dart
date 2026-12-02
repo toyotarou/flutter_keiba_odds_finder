@@ -15,6 +15,16 @@ import 'odds_finder_overlay.dart';
 // ダイアログが重なって開いても、全部閉じるまでは戻さないように数えている。
 int _raceOverlayHideCount = 0;
 
+/// @ANCHOR-20261203-RACE-OVERLAY-RESET  レース選択オーバーレイの「隠す」の印を、全部「隠していない」に戻す。
+///   ホーム画面を作り直したとき（ログインし直したとき）に呼ぶ。
+///   ログアウトはドロアを開いたまま行うので、「ドロアが開いている＝隠す」の印が残ったままになり、
+///   次にログインしたときにレース選択オーバーレイが出なかった（12/3 豊田さんの実機・よっしーさんの報告と同じ現象）。
+void resetRaceOverlayHidden() {
+  _raceOverlayHideCount = 0;
+  raceOverlayDrawerOpen = false;
+  raceOverlayHiddenNotifier.value = false;
+}
+
 /// アプリ共通の見た目（半透明の背景・角丸）でダイアログを表示する。
 /// [hideRaceOverlay] が true の間は、レース選択オーバーレイを隠す（閉じたら戻す）。
 // ignore: non_constant_identifier_names
@@ -53,7 +63,9 @@ Future<void> OddsFinderDialog({
   ).then((value) {
     // 閉じたらレース選択オーバーレイを戻す（他にも隠す指定のダイアログが開いていれば戻さない）
     if (hideRaceOverlay) {
-      _raceOverlayHideCount--;
+      // _raceOverlayHideCount--;   // 旧（20261203 まで）
+      // 20261203 途中で resetRaceOverlayHidden が呼ばれていても、0より小さくしない
+      _raceOverlayHideCount = (_raceOverlayHideCount > 0) ? _raceOverlayHideCount - 1 : 0;
       // ドロアが開いている間は戻さない
       raceOverlayHiddenNotifier.value = _raceOverlayHideCount > 0 || raceOverlayDrawerOpen;
     }

@@ -31,12 +31,12 @@ class _LoginUserListDisplayAlertState extends ConsumerState<LoginUserListDisplay
     with ControllersMixin<LoginUserListDisplayAlert> {
   /// @ANCHOR-20261201-USER-LIST-FILTER  絞り込み（豊田さん 12/1・おまかせ B）。
   ///   文字：ユーザーIDが入れた文字で始まる人だけ（前方一致・英字の大文字・小文字は区別しない。12/1 豊田さん「頭一致でいい」）。
-  ///   コース：すべて / standard / medium / premium / eternal / 期限なし（eternal 以外で期限が空の人）。文字と組み合わせて使える。
+  ///   コース：すべて / standard / medium / premium / special / 期限なし（special 以外で期限が空の人）。文字と組み合わせて使える。
   final TextEditingController _filterController = TextEditingController();
   String _filterText = '';
   String _courseFilter = 'すべて';
 
-  static const List<String> _courseFilters = <String>['すべて', 'standard', 'medium', 'premium', 'eternal', '期限なし'];
+  static const List<String> _courseFilters = <String>['すべて', 'standard', 'medium', 'premium', 'special', '期限なし'];
 
   /// 入力欄の制御を破棄する（閉じたらキーボードも閉じる）。
   @override
@@ -53,7 +53,7 @@ class _LoginUserListDisplayAlertState extends ConsumerState<LoginUserListDisplay
     }
     return switch (_courseFilter) {
       'すべて' => true,
-      '期限なし' => value.displayCourse != 'eternal' && value.courseExpiresDate.isEmpty,
+      '期限なし' => value.displayCourse != 'special' && value.courseExpiresDate.isEmpty,
       _ => value.displayCourse == _courseFilter,
     };
   }
@@ -317,9 +317,9 @@ class _LoginUserListDisplayAlertState extends ConsumerState<LoginUserListDisplay
                       ),
                     ),
 
-                    // 有効期限（ボタンの下）。eternal のときは何も出さない。期限が空なら「期限なし」と出す
+                    // 有効期限（ボタンの下）。special のときは何も出さない。期限が空なら「期限なし」と出す
                     //   （振込の確かめ漏れにひと目で気づけるように。豊田さん 12/1）
-                    if (value.displayCourse != 'eternal')
+                    if (value.displayCourse != 'special')
                       Text(
                         value.courseExpiresDate.isEmpty ? '期限なし' : '〜${value.courseExpiresDate}',
                         style: const TextStyle(fontSize: 10, color: Colors.white),
@@ -363,14 +363,14 @@ class _LoginUserListDisplayAlertState extends ConsumerState<LoginUserListDisplay
           if (ok) {
             final Map<String, LoginUserModel> newMap = Map<String, LoginUserModel>.from(appParamState.keepLoginUserMap);
 
-            // 期限はサーバと同じ決まりで作る（eternal は期限を触らない・空は期限なし・日付はその日の 23:59:59 まで）
+            // 期限はサーバと同じ決まりで作る（special は期限を触らない・空は期限なし・日付はその日の 23:59:59 まで）
             newMap[value.userId] = LoginUserModel(
               id: value.id,
               userId: value.userId,
               isAdmin: value.isAdmin,
               isDelete: value.isDelete,
               course: course,
-              courseExpiresAt: (course == 'eternal')
+              courseExpiresAt: (course == 'special')
                   ? value.courseExpiresAt
                   : (expiresDate.isEmpty ? '' : '$expiresDate 23:59:59'),
             );
@@ -387,7 +387,7 @@ class _LoginUserListDisplayAlertState extends ConsumerState<LoginUserListDisplay
 
 /// @ANCHOR-20261201-COURSE-CHANGE  コースと有効期限を変えるダイアログの中身。
 ///   ラジオボタンで選んでも閉じない。コースと期限を選んでから「決定」で両方を保存する（おまかせ B。豊田さん 12/1）。
-///   期限は選んだ日の終わり（23:59:59）まで。eternal のときは期限の欄を出さない（期限に関係なく見られるため）。
+///   期限は選んだ日の終わり（23:59:59）まで。special のときは期限の欄を出さない（期限に関係なく見られるため）。
 class _CourseEditDialog extends StatefulWidget {
   const _CourseEditDialog({required this.user, required this.onDecide});
 
@@ -468,7 +468,7 @@ class _CourseEditDialogState extends State<_CourseEditDialog> {
                             }
                           },
                           child: Column(
-                            children: <String>['standard', 'medium', 'premium', 'eternal'].map((String course) {
+                            children: <String>['standard', 'medium', 'premium', 'special'].map((String course) {
                               return RadioListTile<String>(
                                 value: course,
                                 dense: true,
@@ -479,7 +479,7 @@ class _CourseEditDialogState extends State<_CourseEditDialog> {
                           ),
                         ),
 
-                        if (_course != 'eternal') ...<Widget>[
+                        if (_course != 'special') ...<Widget>[
                           const SizedBox(height: 10),
                           Row(
                             children: <Widget>[
