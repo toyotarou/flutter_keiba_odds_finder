@@ -326,7 +326,7 @@ class _ChangePasswordDialogState extends ConsumerState<_ChangePasswordDialog> {
   /// 入力欄の制御を破棄する（フォームが閉じ終わってから呼ばれる）。
   @override
   void dispose() {
-    FocusManager.instance.primaryFocus?.unfocus();   // 閉じたらキーボードも閉じる
+    FocusManager.instance.primaryFocus?.unfocus(); // 閉じたらキーボードも閉じる
     _newController.dispose();
     _confirmController.dispose();
     super.dispose();
@@ -354,14 +354,16 @@ class _ChangePasswordDialogState extends ConsumerState<_ChangePasswordDialog> {
     });
     try {
       final HttpClient client = ref.read(httpClientProvider);
-      final Map<String, dynamic> data = (await client.post(
-        path: APIPath.changePassword,
-        body: <String, String>{
-          'user_id': widget.userId,
-          'current_password': widget.currentPassword,
-          'new_password': newPassword,
-        },
-      )) as Map<String, dynamic>;
+      final Map<String, dynamic> data =
+          (await client.post(
+                path: APIPath.changePassword,
+                body: <String, String>{
+                  'user_id': widget.userId,
+                  'current_password': widget.currentPassword,
+                  'new_password': newPassword,
+                },
+              ))
+              as Map<String, dynamic>;
       if (!mounted) {
         return;
       }
@@ -475,7 +477,7 @@ class _ForgotPasswordDialogState extends ConsumerState<_ForgotPasswordDialog> {
   /// 入力欄の制御を破棄する（受付の画面が閉じ終わってから呼ばれる）。
   @override
   void dispose() {
-    FocusManager.instance.primaryFocus?.unfocus();   // 閉じたらキーボードも閉じる
+    FocusManager.instance.primaryFocus?.unfocus(); // 閉じたらキーボードも閉じる
     _identifierController.dispose();
     super.dispose();
   }
@@ -493,10 +495,9 @@ class _ForgotPasswordDialogState extends ConsumerState<_ForgotPasswordDialog> {
     });
     try {
       final HttpClient client = ref.read(httpClientProvider);
-      final Map<String, dynamic> data = (await client.post(
-        path: APIPath.requestPasswordReset,
-        body: <String, String>{'identifier': identifier},
-      )) as Map<String, dynamic>;
+      final Map<String, dynamic> data =
+          (await client.post(path: APIPath.requestPasswordReset, body: <String, String>{'identifier': identifier}))
+              as Map<String, dynamic>;
       if (!mounted) {
         return;
       }
@@ -536,10 +537,7 @@ class _ForgotPasswordDialogState extends ConsumerState<_ForgotPasswordDialog> {
           const SizedBox(height: 12),
           const Text(_notice, style: TextStyle(fontSize: 12, color: Colors.yellowAccent)),
         ] else ...<Widget>[
-          const Text(
-            '会員番号またはメールアドレスを入れて、「送信」を押してください。',
-            style: TextStyle(fontSize: 12, color: Colors.white70),
-          ),
+          const Text('会員番号またはメールアドレスを入れて、「送信」を押してください。', style: TextStyle(fontSize: 12, color: Colors.white70)),
           const SizedBox(height: 8),
           const Text(_notice, style: TextStyle(fontSize: 12, color: Colors.yellowAccent)),
           const SizedBox(height: 16),

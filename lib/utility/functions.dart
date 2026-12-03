@@ -413,11 +413,7 @@ Map<String, int?>? parseRaceMetrics(String text) {
         return null;
       }
 
-      return <String, int?>{
-        '波乱度': extract('波乱度: '),
-        '下位進入度': extract('下位進入度: '),
-        '大穴進入度': extract('大穴進入度: '),
-      };
+      return <String, int?>{'波乱度': extract('波乱度: '), '下位進入度': extract('下位進入度: '), '大穴進入度': extract('大穴進入度: ')};
     }
   }
   return null;
@@ -902,7 +898,9 @@ List<AiResponseRecommendHorseModel> parseMergedHorses(List<dynamic> list) {
 String buildMatchResultText(List<AiResponseRecommendHorseModel> horses, Set<int> hitNums) {
   final int total = horses.length;
   final int hit = horses.where((AiResponseRecommendHorseModel h) => hitNums.contains(h.num)).length;
-  final List<AiResponseRecommendHorseModel> fill = horses.where((AiResponseRecommendHorseModel h) => h.fillSlot).toList();
+  final List<AiResponseRecommendHorseModel> fill = horses
+      .where((AiResponseRecommendHorseModel h) => h.fillSlot)
+      .toList();
   if (fill.isEmpty) {
     return '$total頭中$hit頭が合致';
   }
@@ -983,9 +981,10 @@ List<({int horseNo, String odds, int popularityRank, double score})> calcExpecte
     scored.add((horseNo: horse.num, odds: horse.odds, popularityRank: i + 1, score: median / oddsVal));
   }
   scored.sort(
-    (({int horseNo, String odds, int popularityRank, double score}) a,
-            ({int horseNo, String odds, int popularityRank, double score}) b) =>
-        b.score.compareTo(a.score),
+    (
+      ({int horseNo, String odds, int popularityRank, double score}) a,
+      ({int horseNo, String odds, int popularityRank, double score}) b,
+    ) => b.score.compareTo(a.score),
   );
   return scored.take(pickupCount).toList();
 }
@@ -999,7 +998,16 @@ List<({int horseNo, String odds, int popularityRank, double score})> calcExpecte
 // =============================================================================
 
 /// 強化スコアの計算途中の1頭分（並べ替え用）。
-typedef _CalibratedRow = ({int horseNo, String odds, int popularityRank, double score, double logit, double median, double oddsValue, double placeRate});
+typedef _CalibratedRow = ({
+  int horseNo,
+  String odds,
+  int popularityRank,
+  double score,
+  double logit,
+  double median,
+  double oddsValue,
+  double placeRate,
+});
 
 /// 強化スコアの係数（2026年9月26・27日、14〜18頭立て25レース・391頭から固定した版）。
 const double _calibratedYellowBeta = 1.102903301455;
@@ -1227,10 +1235,7 @@ class _AdminPasswordFormState extends State<_AdminPasswordForm> {
             const SizedBox(height: 12),
 
             // 20261201 豊田さんの簡単入力（login_screen.dart・member_number_alert.dart の「toyoda」ボタンと同じ。豊田さん依頼）。販売の前に必ず消す
-            ElevatedButton(
-              onPressed: () => _controller.text = 'hidechy4819',
-              child: const Text('toyoda'),
-            ),
+            ElevatedButton(onPressed: () => _controller.text = 'hidechy4819', child: const Text('toyoda')),
             const SizedBox(height: 12),
 
             if (widget.errorText != null) ...<Widget>[

@@ -48,9 +48,20 @@ Future<void> OddsFinderDialog({
   return showDialog(
     context: context,
     barrierColor: clearBarrierColor ? Colors.transparent : Colors.blueGrey.withOpacity(0.3),
-    builder: (_) {
+    // builder: (_) {
+    //   return Container(
+    //     padding: EdgeInsets.only(top: paddingTop, right: paddingRight, bottom: paddingBottom, left: paddingLeft),   // 旧（〜12/3）
+    builder: (BuildContext dialogContext) {
+      // @ANCHOR-20261203-DIALOG-KEYBOARD  キーボードが出ている間は、上下の余白（ダイアログを縮める分）を外す。
+      //   余白のままだと、キーボードの分と合わせて中身の高さが足りず、はみ出していた（パスワードの変更・12/3 豊田さんの実機）
+      final bool keyboardOpen = MediaQuery.viewInsetsOf(dialogContext).bottom > 0;
       return Container(
-        padding: EdgeInsets.only(top: paddingTop, right: paddingRight, bottom: paddingBottom, left: paddingLeft),
+        padding: EdgeInsets.only(
+          top: keyboardOpen ? 0 : paddingTop,
+          right: paddingRight,
+          bottom: keyboardOpen ? 0 : paddingBottom,
+          left: paddingLeft,
+        ),
         child: Dialog(
           backgroundColor: Colors.blueGrey.withOpacity(0.3),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),

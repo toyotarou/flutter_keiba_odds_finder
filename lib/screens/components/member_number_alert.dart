@@ -91,159 +91,200 @@ class _MemberNumberAlertState extends ConsumerState<MemberNumberAlert> {
 
   /// 最初に、管理者のパスワードを入れてもらう（サーバで確かめる）。
   Widget _buildAdminPasswordForm() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        const Text('会員番号を発行するには、ご自身（管理者）のパスワードを入れてください。', style: TextStyle(fontSize: 12, color: Colors.white70)),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _adminPasswordController,
-          onTapOutside: (PointerDownEvent event) => FocusManager.instance.primaryFocus?.unfocus(),
-          obscureText: true,
-          decoration: const InputDecoration(
-            isDense: true,
-            hintText: '管理者のパスワード',
-            filled: true,
-            border: OutlineInputBorder(),
-          ),
-          style: const TextStyle(fontSize: 13, color: Colors.white),
-        ),
-        const SizedBox(height: 12),
-
-        // 豊田さんの簡単入力（login_screen.dart の「toyoda」ボタンと同じ。12/1 豊田さん依頼）。販売の前に必ず消す
-        ElevatedButton(
-          onPressed: () {
-            _adminPasswordController.text = 'hidechy4819';
-          },
-          child: const Text('toyoda'),
-        ),
-
-        const SizedBox(height: 12),
-        if (_errorText != null) ...<Widget>[
-          Text(_errorText!, style: const TextStyle(fontSize: 12, color: Colors.redAccent)),
+    // @ANCHOR-20261203-MEMBER-FORM-BOX  入力の所を半透明の黒で囲む（利用者リストと同じ。豊田さん 12/3）
+    return _formBox(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          const Text('会員番号を発行するには、ご自身（管理者）のパスワードを入れてください。', style: TextStyle(fontSize: 12, color: Colors.white70)),
           const SizedBox(height: 12),
-        ],
-        if (_isBusy)
-          const CircularProgressIndicator(color: Colors.greenAccent)
-        else
-          ElevatedButton(
-            onPressed: () async {
-              final String password = _adminPasswordController.text.trim();
-              if (password.isEmpty) {
-                setState(() => _errorText = 'パスワードを入れてください。');
-                return;
-              }
-              await _loadMembers(adminPassword: password);
-            },
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.greenAccent.withValues(alpha: 0.3)),
-            child: const Text('次へ'),
+          TextField(
+            controller: _adminPasswordController,
+            onTapOutside: (PointerDownEvent event) => FocusManager.instance.primaryFocus?.unfocus(),
+            obscureText: true,
+            decoration: const InputDecoration(
+              isDense: true,
+              hintText: '管理者のパスワード',
+              filled: true,
+              border: OutlineInputBorder(),
+            ),
+            style: const TextStyle(fontSize: 13, color: Colors.white),
           ),
-      ],
+          const SizedBox(height: 12),
+
+          // 豊田さんの簡単入力（login_screen.dart の「toyoda」ボタンと同じ。12/1 豊田さん依頼）。販売の前に必ず消す
+          ElevatedButton(
+            onPressed: () {
+              _adminPasswordController.text = 'hidechy4819';
+            },
+            child: const Text('toyoda'),
+          ),
+
+          const SizedBox(height: 12),
+          if (_errorText != null) ...<Widget>[
+            Text(_errorText!, style: const TextStyle(fontSize: 12, color: Colors.redAccent)),
+            const SizedBox(height: 12),
+          ],
+          if (_isBusy)
+            const CircularProgressIndicator(color: Colors.greenAccent)
+          else
+            ElevatedButton(
+              onPressed: () async {
+                final String password = _adminPasswordController.text.trim();
+                if (password.isEmpty) {
+                  setState(() => _errorText = 'パスワードを入れてください。');
+                  return;
+                }
+                await _loadMembers(adminPassword: password);
+              },
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.greenAccent.withValues(alpha: 0.3)),
+              child: const Text('次へ'),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// @ANCHOR-20261203-MEMBER-FORM-BOX  入力の所を囲む半透明の黒（一覧の囲みと同じ見た目）。
+  Widget _formBox({required Widget child}) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.5),
+        borderRadius: BorderRadius.circular(5),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
+      ),
+      child: child,
     );
   }
 
   /// 発行ボタン・直前に発行した会員番号・発行した会員番号の一覧。
   Widget _buildMain() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        if (_isBusy)
-          const Center(child: CircularProgressIndicator(color: Colors.greenAccent))
-        else
+    // @ANCHOR-20261203-MEMBER-ONE-BOX  黒の囲みは画面の中身全体で1つにする（豊田さん 12/3 14:12）。中の囲みはやめた
+    return _formBox(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          // @ANCHOR-20261203-MEMBER-FORM-BOX  発行ボタン〜直前に発行した会員番号を、半透明の黒で囲む
+          // _formBox(   // 旧（12/3 14:06〜14:12）
           SizedBox(
             width: double.infinity,
-            height: 48,
-            child: ElevatedButton(
-              onPressed: _issue,
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.greenAccent.withValues(alpha: 0.3)),
-              child: const Text('会員番号を発行', style: TextStyle(fontSize: 14)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                if (_isBusy)
+                  const Center(child: CircularProgressIndicator(color: Colors.greenAccent))
+                else
+                  SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: ElevatedButton(
+                      onPressed: _issue,
+                      style: ElevatedButton.styleFrom(backgroundColor: Colors.greenAccent.withValues(alpha: 0.3)),
+                      child: const Text('会員番号を発行', style: TextStyle(fontSize: 14)),
+                    ),
+                  ),
+
+                if (_errorText != null) ...<Widget>[
+                  const SizedBox(height: 12),
+                  Text(_errorText!, style: const TextStyle(fontSize: 12, color: Colors.redAccent)),
+                ],
+
+                if (_lastMemberNumber != null) ...<Widget>[const SizedBox(height: 16), _buildLastIssued()],
+              ],
             ),
           ),
 
-        if (_errorText != null) ...<Widget>[
-          const SizedBox(height: 12),
-          Text(_errorText!, style: const TextStyle(fontSize: 12, color: Colors.redAccent)),
-        ],
-
-        if (_lastMemberNumber != null) ...<Widget>[const SizedBox(height: 16), _buildLastIssued()],
-
-        const SizedBox(height: 24),
-        const Text('発行した会員番号', style: TextStyle(fontSize: 12)),
-        Divider(color: Colors.white.withValues(alpha: 0.4)),
-        // パスワードを戻してほしいというお願いがある会員だけに絞るボタン（件数つき。お願いが無いときは押せない）
-        Builder(
-          builder: (BuildContext context) {
-            final int requestCount = _members.where((Map<String, dynamic> m) => m['reset_requested_at'] != null).length;
-            return SizedBox(
-              width: double.infinity,
-              child: OutlinedButton(
-                onPressed: (requestCount == 0 && !_onlyResetRequested)
-                    ? null
-                    : () => setState(() => _onlyResetRequested = !_onlyResetRequested),
-                style: OutlinedButton.styleFrom(
-                  backgroundColor: _onlyResetRequested ? Colors.redAccent.withValues(alpha: 0.3) : null,
-                  side: BorderSide(color: requestCount > 0 ? Colors.redAccent : Colors.white24),
-                ),
-                child: Text(
-                  _onlyResetRequested ? 'すべての会員番号を表示' : 'パスワードを戻すユーザーだけを表示（$requestCount件）',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: requestCount > 0 || _onlyResetRequested ? Colors.redAccent : Colors.white38,
-                  ),
-                ),
-              ),
-            );
-          },
-        ),
-        const SizedBox(height: 8),
-        // 会員番号の絞り込み：入れた数字で始まる会員番号だけを一覧に出す（前方一致）
-        TextField(
-          controller: _filterController,
-          onTapOutside: (PointerDownEvent event) => FocusManager.instance.primaryFocus?.unfocus(),
-          keyboardType: TextInputType.number,
-          inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly],
-          decoration: InputDecoration(
-            isDense: true,
-            hintText: '会員番号で絞り込み（頭から入力）',
-            filled: true,
-            border: const OutlineInputBorder(),
-            prefixIcon: const Icon(Icons.search, size: 18),
-            suffixIcon: _filter.isEmpty
-                ? null
-                : IconButton(
-                    icon: const Icon(Icons.clear, size: 18),
-                    onPressed: () {
-                      _filterController.clear();
-                      setState(() => _filter = '');
-                    },
-                  ),
-          ),
-          style: const TextStyle(fontSize: 13, color: Colors.white),
-          onChanged: (String v) => setState(() => _filter = v.trim()),
-        ),
-        const SizedBox(height: 12),
-
-        // if (_members.isEmpty)
-        //   const Text('まだありません', style: TextStyle(fontSize: 12, color: Colors.white54))
-        // else
-        //   ..._members.map(_buildMemberRow),   // 旧（20261201 11:30 まで）
-        if (_members.isEmpty)
-          const Text('まだありません', style: TextStyle(fontSize: 12, color: Colors.white54))
-        else if (_filteredMembers.isEmpty)
-          const Text('当てはまる会員番号はありません', style: TextStyle(fontSize: 12, color: Colors.white54))
-        // 20261201 一覧全体を1つの半透明の黒で囲む（利用者リストと同じ囲み方。豊田さん）
-        else
-          Container(
+          const SizedBox(height: 24),
+          const Text('発行した会員番号', style: TextStyle(fontSize: 12)),
+          Divider(color: Colors.white.withValues(alpha: 0.4)),
+          // @ANCHOR-20261203-MEMBER-FORM-BOX  絞り込みのボタンと入力欄を、半透明の黒で囲む
+          // _formBox(   // 旧（12/3 14:06〜14:12）
+          SizedBox(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.5),
-              borderRadius: BorderRadius.circular(5),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
+            child: Column(
+              children: <Widget>[
+                // パスワードを戻してほしいというお願いがある会員だけに絞るボタン（件数つき。お願いが無いときは押せない）
+                Builder(
+                  builder: (BuildContext context) {
+                    final int requestCount = _members
+                        .where((Map<String, dynamic> m) => m['reset_requested_at'] != null)
+                        .length;
+                    return SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton(
+                        onPressed: (requestCount == 0 && !_onlyResetRequested)
+                            ? null
+                            : () => setState(() => _onlyResetRequested = !_onlyResetRequested),
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: _onlyResetRequested ? Colors.redAccent.withValues(alpha: 0.3) : null,
+                          side: BorderSide(color: requestCount > 0 ? Colors.redAccent : Colors.white24),
+                        ),
+                        child: Text(
+                          _onlyResetRequested ? 'すべての会員番号を表示' : 'パスワードを戻すユーザーだけを表示（$requestCount件）',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: requestCount > 0 || _onlyResetRequested ? Colors.redAccent : Colors.white38,
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 8),
+                // 会員番号の絞り込み：入れた数字で始まる会員番号だけを一覧に出す（前方一致）
+                TextField(
+                  controller: _filterController,
+                  onTapOutside: (PointerDownEvent event) => FocusManager.instance.primaryFocus?.unfocus(),
+                  keyboardType: TextInputType.number,
+                  inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly],
+                  decoration: InputDecoration(
+                    isDense: true,
+                    hintText: '会員番号で絞り込み（頭から入力）',
+                    filled: true,
+                    border: const OutlineInputBorder(),
+                    prefixIcon: const Icon(Icons.search, size: 18),
+                    suffixIcon: _filter.isEmpty
+                        ? null
+                        : IconButton(
+                            icon: const Icon(Icons.clear, size: 18),
+                            onPressed: () {
+                              _filterController.clear();
+                              setState(() => _filter = '');
+                            },
+                          ),
+                  ),
+                  style: const TextStyle(fontSize: 13, color: Colors.white),
+                  onChanged: (String v) => setState(() => _filter = v.trim()),
+                ),
+              ],
             ),
-            child: Column(children: _filteredMembers.map(_buildMemberRow).toList()),
           ),
-      ],
+          const SizedBox(height: 12),
+
+          // if (_members.isEmpty)
+          //   const Text('まだありません', style: TextStyle(fontSize: 12, color: Colors.white54))
+          // else
+          //   ..._members.map(_buildMemberRow),   // 旧（20261201 11:30 まで）
+          if (_members.isEmpty)
+            const Text('まだありません', style: TextStyle(fontSize: 12, color: Colors.white54))
+          else if (_filteredMembers.isEmpty)
+            const Text('当てはまる会員番号はありません', style: TextStyle(fontSize: 12, color: Colors.white54))
+          // 20261201 一覧全体を1つの半透明の黒で囲む（利用者リストと同じ囲み方。豊田さん）
+          else
+            Container(
+              width: double.infinity,
+              // padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              // decoration: BoxDecoration(
+              //   color: Colors.black.withValues(alpha: 0.5),
+              //   borderRadius: BorderRadius.circular(5),
+              //   border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
+              // ),   // 旧（〜12/3 14:12）：一覧だけの黒の囲み。全体を1つで囲んだのでやめた
+              child: Column(children: _filteredMembers.map(_buildMemberRow).toList()),
+            ),
+        ],
+      ),
     );
   }
 
@@ -308,6 +349,8 @@ class _MemberNumberAlertState extends ConsumerState<MemberNumberAlert> {
     final String? expiresAt = m['expires_at'] as String?;
     // @ANCHOR-20261201-PASSWORD-RESET  パスワードを戻してほしいというお願いがあれば、赤く出す
     final String? resetRequestedAt = m['reset_requested_at'] as String?;
+    // @ANCHOR-20261203-MEMBER-SHOW-DELETED  無効にした会員番号は「無効」と出して暗くする（パスワードを戻すボタンは出さない）
+    final bool isDeleted = m['is_delete'] == true;
 
     final String statusLabel = switch (status) {
       'initial' => '0000 のまま（${expiresAt ?? ''} まで）',
@@ -332,27 +375,52 @@ class _MemberNumberAlertState extends ConsumerState<MemberNumberAlert> {
         border: Border(bottom: BorderSide(color: Colors.white.withValues(alpha: 0.3))),
       ),
       padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        children: <Widget>[
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(userId, style: const TextStyle(fontSize: 16, letterSpacing: 2)),
-                Text(statusLabel, style: TextStyle(fontSize: 10, color: statusColor)),
-                if (resetRequestedAt != null)
-                  Text(
-                    'パスワードを戻してほしいというお願いあり（$resetRequestedAt）',
-                    style: const TextStyle(fontSize: 10, color: Colors.redAccent, fontWeight: FontWeight.bold),
+      child: Opacity(
+        // opacity: isDeleted ? 0.4 : 1.0,   // 旧（12/3 14:10 豊田さん「文字が見にくい」）
+        opacity: isDeleted ? 0.7 : 1.0,
+        child: Row(
+          children: <Widget>[
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  // Text(userId, style: const TextStyle(fontSize: 16, letterSpacing: 2)),   // 旧（〜12/3）
+                  Row(
+                    children: <Widget>[
+                      Text(userId, style: const TextStyle(fontSize: 16, letterSpacing: 2)),
+                      if (isDeleted) ...<Widget>[
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                          // 札は塗りつぶして読みやすく（12/3 14:10）
+                          decoration: BoxDecoration(
+                            color: Colors.redAccent.withValues(alpha: 0.6),
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                          child: const Text(
+                            '無効',
+                            style: TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
-              ],
+                  Text(statusLabel, style: TextStyle(fontSize: 10, color: statusColor)),
+                  if (resetRequestedAt != null)
+                    Text(
+                      'パスワードを戻してほしいというお願いあり（$resetRequestedAt）',
+                      style: const TextStyle(fontSize: 10, color: Colors.redAccent, fontWeight: FontWeight.bold),
+                    ),
+                ],
+              ),
             ),
-          ),
-          TextButton(
-            onPressed: _isBusy ? null : () => _confirmReset(userId),
-            child: const Text('パスワードを戻す', style: TextStyle(fontSize: 11, color: Colors.orangeAccent)),
-          ),
-        ],
+            if (!isDeleted)
+              TextButton(
+                onPressed: _isBusy ? null : () => _confirmReset(userId),
+                child: const Text('パスワードを戻す', style: TextStyle(fontSize: 11, color: Colors.orangeAccent)),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -378,28 +446,31 @@ class _MemberNumberAlertState extends ConsumerState<MemberNumberAlert> {
                   children: <Widget>[
                     const Text('パスワードを戻しますか？', style: TextStyle(fontSize: 12)),
                     Divider(color: Colors.white.withValues(alpha: 0.4), thickness: 5),
+                    // @ANCHOR-20261203-RESET-CONFIRM-BOX  見出しと太線の下を半透明の黒で囲む（豊田さん 12/3 14:47）
                     Expanded(
-                      child: SingleChildScrollView(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Text(
-                              '会員番号 $userId のパスワードを「0000」に戻します。\n戻すと、今のパスワードでは入れなくなります。',
-                              style: const TextStyle(fontSize: 12, color: Colors.white70),
-                            ),
-                            const SizedBox(height: 16),
-                            // 「キャンセル」は置かない（画面の外を押せば閉じるため。12/1 豊田さん「統一してくれ」）
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: ElevatedButton(
-                                onPressed: () {
-                                  ok = true;
-                                  Navigator.of(dialogContext).pop();
-                                },
-                                child: const Text('実行'),
+                      child: _formBox(
+                        child: SingleChildScrollView(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Text(
+                                '会員番号 $userId のパスワードを「0000」に戻します。\n戻すと、今のパスワードでは入れなくなります。',
+                                style: const TextStyle(fontSize: 12, color: Colors.white70),
                               ),
-                            ),
-                          ],
+                              const SizedBox(height: 16),
+                              // 「キャンセル」は置かない（画面の外を押せば閉じるため。12/1 豊田さん「統一してくれ」）
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: ElevatedButton(
+                                  onPressed: () {
+                                    ok = true;
+                                    Navigator.of(dialogContext).pop();
+                                  },
+                                  child: const Text('実行'),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),

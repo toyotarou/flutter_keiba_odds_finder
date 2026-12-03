@@ -738,6 +738,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with ControllersMixin<H
       return;
     }
 
+    // @ANCHOR-20261203-INACTIVE-NO-OVERLAY  有効期限が切れた人・期限が入っていない人には、レース選択オーバーレイを出さない
+    if (_isCourseInactive) {
+      return;
+    }
+
     // 前回のスクロール位置から表示するため、毎回その位置で ScrollController を作る。
     // 古いコントローラーは外したオーバーレイから切り離された後（次フレーム後）に破棄する。
     final ScrollController? oldScrollController = _raceOverlayScrollController;
@@ -813,6 +818,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with ControllersMixin<H
 
   /// コースが使えない人に出す案内（文言は仮。振込先などの案内は、あとで足す）。
   Widget _buildCourseInactiveNotice() {
+    // @ANCHOR-20261203-INACTIVE-NO-OVERLAY  利用者の一覧があとから届いて案内に切り替わったときは、出ているオーバーレイを外す
+    if (_firstEntries.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_isCourseInactive) {
+          return;
+        }
+        _restoreRaceOverlay = false;
+        for (final OverlayEntry e in _firstEntries) {
+          try {
+            e.remove();
+          } on Object catch (_) {}
+        }
+        setState(_firstEntries.clear);
+      });
+    }
+
     final LoginUserModel? user = appParamState.keepLoginUserMap[widget.loggedInUserId];
     final String expires = user?.courseExpiresDate ?? '';
     return Center(

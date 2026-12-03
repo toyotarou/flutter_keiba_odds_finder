@@ -36,7 +36,9 @@ class _LoginUserListDisplayAlertState extends ConsumerState<LoginUserListDisplay
   String _filterText = '';
   String _courseFilter = 'すべて';
 
-  static const List<String> _courseFilters = <String>['すべて', 'standard', 'medium', 'premium', 'special', '期限なし'];
+  // static const List<String> _courseFilters = <String>['すべて', 'standard', 'medium', 'premium', 'special', '期限なし'];   // 旧（〜12/3）
+  // @ANCHOR-20261203-NO-EXPIRES-LABEL  「期限なし」だと永久に使えるように見えるので「期限設定なし」に（豊田さん 12/3）
+  static const List<String> _courseFilters = <String>['すべて', 'standard', 'medium', 'premium', 'special', '期限設定なし'];
 
   /// 入力欄の制御を破棄する（閉じたらキーボードも閉じる）。
   @override
@@ -53,7 +55,7 @@ class _LoginUserListDisplayAlertState extends ConsumerState<LoginUserListDisplay
     }
     return switch (_courseFilter) {
       'すべて' => true,
-      '期限なし' => value.displayCourse != 'special' && value.courseExpiresDate.isEmpty,
+      '期限設定なし' => value.displayCourse != 'special' && value.courseExpiresDate.isEmpty,
       _ => value.displayCourse == _courseFilter,
     };
   }
@@ -321,7 +323,8 @@ class _LoginUserListDisplayAlertState extends ConsumerState<LoginUserListDisplay
                     //   （振込の確かめ漏れにひと目で気づけるように。豊田さん 12/1）
                     if (value.displayCourse != 'special')
                       Text(
-                        value.courseExpiresDate.isEmpty ? '期限なし' : '〜${value.courseExpiresDate}',
+                        // value.courseExpiresDate.isEmpty ? '期限なし' : '〜${value.courseExpiresDate}',   // 旧（〜12/3）
+                        value.courseExpiresDate.isEmpty ? '期限設定なし' : '〜${value.courseExpiresDate}',
                         style: const TextStyle(fontSize: 10, color: Colors.white),
                       ),
                       ],
@@ -500,7 +503,8 @@ class _CourseEditDialogState extends State<_CourseEditDialog> {
                                       borderRadius: BorderRadius.circular(5),
                                       border: Border.all(color: Colors.white.withValues(alpha: 0.4)),
                                     ),
-                                    child: const Text('期限なし', style: TextStyle(fontSize: 10)),
+                                    // child: const Text('期限なし', style: TextStyle(fontSize: 10)),   // 旧（〜12/3）
+                                    child: const Text('期限設定なし', style: TextStyle(fontSize: 10)),
                                   ),
                                 ),
                             ],
