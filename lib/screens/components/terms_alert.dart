@@ -3,12 +3,15 @@
 // 概要         : 利用規約の画面（Markdown）。注意事項の画面も開ける。
 // 作成者       : Hideyuki Toyoda
 // 作成日       : 2026-07-13
-// 最終更新日   : 2026-11-17
+// 最終更新日   : 2026-12-03
 // =============================================================================
 
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../controllers/controllers_mixin.dart';
 
 import '../parts/odds_finder_dialog.dart';
 import 'ai_analysis_explain_alert.dart';
@@ -25,7 +28,33 @@ class TermsAlert extends ConsumerStatefulWidget {
 }
 
 /// 利用規約の画面の状態。
-class _TermsAlertState extends ConsumerState<TermsAlert> {
+// class _TermsAlertState extends ConsumerState<TermsAlert> {   // 旧（〜12/3）
+class _TermsAlertState extends ConsumerState<TermsAlert> with ControllersMixin<TermsAlert> {
+  /// @ANCHOR-20261203-TERMS-COURSE  ログイン中の人の user_id（端末の保存から読む。race_content_page と同じ読み方）
+  String _loggedInUserId = '';
+
+  /// premium・special の人か。「AI予想について」「馬眼力指数について」は、この人たちにだけ見せる
+  ///   （standard・medium には AI予想・馬眼力指数を出していないため。豊田さん 12/3）
+  bool get _isPremiumCourse {
+    final String? course = appParamState.keepLoginUserMap[_loggedInUserId]?.displayCourse;
+    return course == 'premium' || course == 'special';
+  }
+
+  /// medium の人か（「AI予想について」の代わりに「候補馬について」を見せる）
+  bool get _isMediumCourse => appParamState.keepLoginUserMap[_loggedInUserId]?.displayCourse == 'medium';
+
+  /// 画面を開いたときに、ログイン中の人の user_id を読む。
+  @override
+  void initState() {
+    super.initState();
+    SharedPreferences.getInstance().then((SharedPreferences prefs) {
+      final String userId = (prefs.getString('loggedInUserId') ?? '').trim();
+      if (mounted && userId != _loggedInUserId) {
+        setState(() => _loggedInUserId = userId);
+      }
+    });
+  }
+
   static const List<String> _markdownContent = <String>[
     '## 第1条（本規約について）',
     '',
@@ -214,27 +243,36 @@ class _TermsAlertState extends ConsumerState<TermsAlert> {
                         ),
                       ),
 
-                      Material(
-                        color: Colors.transparent,
-                        borderRadius: BorderRadius.circular(10),
-                        child: InkWell(
-                          onTap: () {
-                            OddsFinderDialog(context: context, widget: const AiAnalysisExplainAlert());
-                          },
+                      // @ANCHOR-20261203-TERMS-COURSE  premium・special は AI の説明、medium は候補馬の説明（standard には出さない）
+                      if (_isPremiumCourse || _isMediumCourse)
+                        Material(
+                          color: Colors.transparent,
                           borderRadius: BorderRadius.circular(10),
-                          splashColor: Colors.white.withValues(alpha: 0.2),
-                          highlightColor: Colors.white.withValues(alpha: 0.1),
-                          child: Container(
-                            margin: const EdgeInsets.all(3),
-                            padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 20),
-                            decoration: BoxDecoration(
-                              border: Border.all(color: Colors.white.withValues(alpha: 0.4)),
-                              borderRadius: BorderRadius.circular(10),
+                          child: InkWell(
+                            onTap: () {
+                              // OddsFinderDialog(context: context, widget: const AiAnalysisExplainAlert());   // 旧（〜12/3）
+                              OddsFinderDialog(
+                                context: context,
+                                widget: AiAnalysisExplainAlert(isMedium: _isMediumCourse),
+                              );
+                            },
+                            borderRadius: BorderRadius.circular(10),
+                            splashColor: Colors.white.withValues(alpha: 0.2),
+                            highlightColor: Colors.white.withValues(alpha: 0.1),
+                            child: Container(
+                              margin: const EdgeInsets.all(3),
+                              padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 20),
+                              decoration: BoxDecoration(
+                                border: Border.all(color: Colors.white.withValues(alpha: 0.4)),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Text(
+                                _isMediumCourse ? '候補馬について' : 'AI予想について',
+                                style: const TextStyle(fontSize: 10),
+                              ),
                             ),
-                            child: const Text('AI予想について', style: TextStyle(fontSize: 10)),
                           ),
                         ),
-                      ),
 
                       Material(
                         color: Colors.transparent,
@@ -258,25 +296,27 @@ class _TermsAlertState extends ConsumerState<TermsAlert> {
                         ),
                       ),
 
-                      Material(
-                        color: Colors.transparent,
-                        borderRadius: BorderRadius.circular(10),
-                        child: InkWell(
-                          onTap: () => OddsFinderDialog(context: context, widget: const BaganrikiIndexExplainAlert()),
+                      // @ANCHOR-20261203-TERMS-COURSE  premium・special だけ
+                      if (_isPremiumCourse)
+                        Material(
+                          color: Colors.transparent,
                           borderRadius: BorderRadius.circular(10),
-                          splashColor: Colors.white.withValues(alpha: 0.2),
-                          highlightColor: Colors.white.withValues(alpha: 0.1),
-                          child: Container(
-                            margin: const EdgeInsets.all(3),
-                            padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 20),
-                            decoration: BoxDecoration(
-                              border: Border.all(color: Colors.white.withValues(alpha: 0.4)),
-                              borderRadius: BorderRadius.circular(10),
+                          child: InkWell(
+                            onTap: () => OddsFinderDialog(context: context, widget: const BaganrikiIndexExplainAlert()),
+                            borderRadius: BorderRadius.circular(10),
+                            splashColor: Colors.white.withValues(alpha: 0.2),
+                            highlightColor: Colors.white.withValues(alpha: 0.1),
+                            child: Container(
+                              margin: const EdgeInsets.all(3),
+                              padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 20),
+                              decoration: BoxDecoration(
+                                border: Border.all(color: Colors.white.withValues(alpha: 0.4)),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: const Text('馬眼力指数について', style: TextStyle(fontSize: 10)),
                             ),
-                            child: const Text('馬眼力指数について', style: TextStyle(fontSize: 10)),
                           ),
                         ),
-                      ),
                     ],
                   ),
                 ),

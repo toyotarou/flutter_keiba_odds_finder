@@ -3,7 +3,7 @@
 // 概要         : 開発者向けお知らせの画面（管理者用）。1週間の時間割カレンダー形式で表示する。
 // 作成者       : Hideyuki Toyoda
 // 作成日       : 2026-08-25
-// 最終更新日   : 2026-11-17
+// 最終更新日   : 2026-12-03
 // =============================================================================
 
 import 'package:flutter/material.dart';
@@ -14,7 +14,9 @@ import '../../models/developer_news_model.dart';
 import '../parts/widget_display_overlay.dart';
 
 const int _kStartMinutes = 330; // 5:30
-const int _kEndMinutes = 1480; // 24:40（翌0:00・0:10 の送信も表示するため。0:10 のブロックの高さぶん余白を取る）
+// const int _kEndMinutes = 1480; // 24:40（翌0:00・0:10 の送信も表示するため。0:10 のブロックの高さぶん余白を取る）   // 旧（〜12/3）
+// 20261203 0:20 の makeRaceReplayList が増えたので、0:20 のブロックの高さぶん余白を取る（@ANCHOR-20261203-CRON-SYNC）
+const int _kEndMinutes = 1490; // 24:50
 const double _kPxPerMinute = 2.0;
 const double _kGutterWidth = 38.0;
 
