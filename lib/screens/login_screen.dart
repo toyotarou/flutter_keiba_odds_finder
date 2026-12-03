@@ -593,9 +593,24 @@ Widget _smallDialogFrame({required String title, required List<Widget> children}
             children: <Widget>[
               Text(title, style: const TextStyle(fontSize: 12)),
               Divider(color: Colors.white.withValues(alpha: 0.4), thickness: 5),
+              // Expanded(
+              //   child: SingleChildScrollView(
+              //     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
+              //   ),
+              // ),   // 旧（20261203 まで）
+              // 20261203 後ろのロゴや入力欄が透けて読みにくいので、見出しと太線の下を半透明の黒で囲む（利用者リストと同じ。豊田さん）
               Expanded(
-                child: SingleChildScrollView(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.5),
+                    borderRadius: BorderRadius.circular(5),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
+                  ),
+                  child: SingleChildScrollView(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
+                  ),
                 ),
               ),
             ],

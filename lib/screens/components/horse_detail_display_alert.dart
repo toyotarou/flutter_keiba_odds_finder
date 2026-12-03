@@ -31,6 +31,8 @@ class _HorseDetailDisplayAlertState extends ConsumerState<HorseDetailDisplayAler
   List<ShutsubaHistoryModel>? _shutsubaHistoryList;
   String _fetchedHorseName = '';
 
+  bool _isRaceRecordExpanded = false;
+
   /// 指定した馬の過去の出走履歴を API から取得する。
   Future<void> _fetchShutsubaHistory(String horseName) async {
     if (horseName.isEmpty) {
@@ -95,22 +97,28 @@ class _HorseDetailDisplayAlertState extends ConsumerState<HorseDetailDisplayAler
       _buildBasicInfo(detail),
       Divider(color: Colors.white.withValues(alpha: 0.4), thickness: 2),
 
-      _buildInfoRow(label: '調教師名', value: detail.profile.trainer),
-      const SizedBox(height: 5),
-      _buildInfoRow(label: '総賞金', value: detail.prize.totalPrize.toCurrency(), layerDispValue: '円'),
-      const SizedBox(height: 5),
-      _buildInfoRow(label: '生産牧場', value: detail.profile.breeder),
-      const SizedBox(height: 5),
-      _buildInfoRow(label: '産地', value: detail.profile.origin),
-
-      const SizedBox(height: 10),
-      _buildSectionHeader('血統'),
-      const SizedBox(height: 10),
-      _buildPedigree(detail.profile),
-      const SizedBox(height: 20),
+      if (_isRaceRecordExpanded)
+        const SizedBox()
+      else
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            _buildInfoRow(label: '調教師名', value: detail.profile.trainer),
+            const SizedBox(height: 5),
+            _buildInfoRow(label: '総賞金', value: detail.prize.totalPrize.toCurrency(), layerDispValue: '円'),
+            const SizedBox(height: 5),
+            _buildInfoRow(label: '生産牧場', value: detail.profile.breeder),
+            const SizedBox(height: 5),
+            _buildInfoRow(label: '産地', value: detail.profile.origin),
+            const SizedBox(height: 10),
+            _buildSectionHeader('血統'),
+            const SizedBox(height: 10),
+            _buildPedigree(detail.profile),
+            const SizedBox(height: 20),
+          ],
+        ),
       _buildRaceRecordHeader(title: '出走レース', detail: detail),
       const SizedBox(height: 5),
-
       _displayShutsubaHistoryList(),
     ];
   }
@@ -232,7 +240,26 @@ class _HorseDetailDisplayAlertState extends ConsumerState<HorseDetailDisplayAler
       width: double.infinity,
       decoration: BoxDecoration(color: Colors.greenAccent.withValues(alpha: 0.2)),
       padding: const EdgeInsets.only(left: 10),
-      child: Text(title),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: <Widget>[
+          Text(title),
+          GestureDetector(
+            onTap: () {
+              setState(() {
+                _isRaceRecordExpanded = !_isRaceRecordExpanded;
+              });
+            },
+            child: Padding(
+              padding: const EdgeInsets.only(right: 10, top: 5, bottom: 5),
+              child: Icon(
+                _isRaceRecordExpanded ? Icons.arrow_circle_down : Icons.arrow_circle_up,
+                color: Colors.green[500],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -250,14 +277,21 @@ class _HorseDetailDisplayAlertState extends ConsumerState<HorseDetailDisplayAler
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[Text(profile.mother)]),
               ),
-              const SizedBox(width: 5),
-              const Icon(Icons.arrow_back),
-              const SizedBox(width: 5),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[Text(profile.maternalSire), Text(profile.maternalDam)],
-                ),
+            ],
+          ),
+          Row(
+            children: <Widget>[
+              const Expanded(child: SizedBox()),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  const Icon(Icons.arrow_back),
+                  const SizedBox(width: 5),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[Text(profile.maternalSire), Text(profile.maternalDam)],
+                  ),
+                ],
               ),
             ],
           ),
