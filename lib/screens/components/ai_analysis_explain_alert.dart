@@ -976,7 +976,7 @@ class _AiAnalysisExplainAlertState extends ConsumerState<AiAnalysisExplainAlert>
         children: <Widget>[
           // Text('AI予想について', style: TextStyle(color: Colors.white, fontSize: 12)),   // 旧（〜12/3）
           Text(widget.isMedium ? '候補馬について' : 'AI予想について', style: const TextStyle(color: Colors.white, fontSize: 12)),
-          SizedBox.shrink(),
+          const SizedBox.shrink(),
         ],
       ),
     );

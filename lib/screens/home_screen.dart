@@ -1225,12 +1225,45 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with ControllersMixin<H
                 ),
                 child: Column(
                   children: <Widget>[
-                    _buildDrawerRow(
-                      label: '利用者リスト',
-                      onTap: () => OddsFinderDialog(
-                        context: context,
-                        widget: LoginUserListDisplayAlert(loggedInUserId: widget.loggedInUserId),
-                      ),
+                    // _buildDrawerRow(
+                    //   label: '利用者リスト',
+                    //   onTap: () => OddsFinderDialog(
+                    //     context: context,
+                    //     widget: LoginUserListDisplayAlert(loggedInUserId: widget.loggedInUserId),
+                    //   ),
+                    // ),   // 旧（〜12/4）
+                    // @ANCHOR-20261204-PENDING-COURSE-BADGE  期限の入っていないメール登録の人がいれば、赤い印（件数）を出す（豊田さん 12/4）
+                    //   印があるときは「期限設定なし」で絞った状態で開く。閉じたら件数を読み直す。読めないときは印を出さない。
+                    FutureBuilder<int>(
+                      future: () async {
+                        try {
+                          final Map<String, dynamic> data =
+                              (await ref.read(httpClientProvider).get(path: APIPath.getPendingCourseUserCount))
+                                  as Map<String, dynamic>;
+                          return (data['count'] as num?)?.toInt() ?? 0;
+                        } catch (_) {
+                          return 0;
+                        }
+                      }(),
+                      builder: (BuildContext context, AsyncSnapshot<int> snapshot) {
+                        final int pendingCount = snapshot.data ?? 0;
+                        return _buildDrawerRow(
+                          label: '利用者リスト',
+                          badgeCount: pendingCount,
+                          onTap: () async {
+                            await OddsFinderDialog(
+                              context: context,
+                              widget: LoginUserListDisplayAlert(
+                                loggedInUserId: widget.loggedInUserId,
+                                initialCourseFilter: (pendingCount > 0) ? '期限設定なし' : 'すべて',
+                              ),
+                            );
+                            if (mounted) {
+                              setState(() {});
+                            }
+                          },
+                        );
+                      },
                     ),
 
                     // @ANCHOR-20261201-PASSWORD-RESET  パスワードを戻してほしいというお願いがあれば、赤い印（件数）を出す

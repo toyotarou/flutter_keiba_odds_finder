@@ -18,9 +18,13 @@ import '../parts/odds_finder_dialog.dart';
 
 /// 利用者リストの画面。
 class LoginUserListDisplayAlert extends ConsumerStatefulWidget {
-  const LoginUserListDisplayAlert({super.key, required this.loggedInUserId});
+  // const LoginUserListDisplayAlert({super.key, required this.loggedInUserId});   // 旧（〜12/4）
+  const LoginUserListDisplayAlert({super.key, required this.loggedInUserId, this.initialCourseFilter = 'すべて'});
 
   final String loggedInUserId;
+
+  /// @ANCHOR-20261204-PENDING-COURSE-BADGE  開いたときの絞り込み（赤い印から開いたときは「期限設定なし」）
+  final String initialCourseFilter;
 
   @override
   ConsumerState<LoginUserListDisplayAlert> createState() => _LoginUserListDisplayAlertState();
@@ -34,7 +38,8 @@ class _LoginUserListDisplayAlertState extends ConsumerState<LoginUserListDisplay
   ///   コース：すべて / standard / medium / premium / special / 期限なし（special 以外で期限が空の人）。文字と組み合わせて使える。
   final TextEditingController _filterController = TextEditingController();
   String _filterText = '';
-  String _courseFilter = 'すべて';
+  // String _courseFilter = 'すべて';   // 旧（〜12/4）
+  late String _courseFilter = _courseFilters.contains(widget.initialCourseFilter) ? widget.initialCourseFilter : 'すべて';
 
   // static const List<String> _courseFilters = <String>['すべて', 'standard', 'medium', 'premium', 'special', '期限なし'];   // 旧（〜12/3）
   // @ANCHOR-20261203-NO-EXPIRES-LABEL  「期限なし」だと永久に使えるように見えるので「期限設定なし」に（豊田さん 12/3）

@@ -273,7 +273,8 @@ class _MemberNumberAlertState extends ConsumerState<MemberNumberAlert> {
             const Text('当てはまる会員番号はありません', style: TextStyle(fontSize: 12, color: Colors.white54))
           // 20261201 一覧全体を1つの半透明の黒で囲む（利用者リストと同じ囲み方。豊田さん）
           else
-            Container(
+            // Container(   // 旧（〜12/4）：囲みをやめたので SizedBox に
+            SizedBox(
               width: double.infinity,
               // padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               // decoration: BoxDecoration(
