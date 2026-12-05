@@ -16,6 +16,8 @@ import '../../extensions/extensions.dart';
 import '../../models/horse_detail_model.dart';
 import '../../models/shutsuba_history_model.dart';
 import '../../utility/functions.dart';
+import '../parts/odds_finder_dialog.dart';
+import 'horse_finishing_position_alert.dart';
 
 /// 馬の詳細画面。
 class HorseDetailDisplayAlert extends ConsumerStatefulWidget {
@@ -244,19 +246,37 @@ class _HorseDetailDisplayAlertState extends ConsumerState<HorseDetailDisplayAler
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: <Widget>[
           Text(title),
-          GestureDetector(
-            onTap: () {
-              setState(() {
-                _isRaceRecordExpanded = !_isRaceRecordExpanded;
-              });
-            },
-            child: Padding(
-              padding: const EdgeInsets.only(right: 10, top: 5, bottom: 5),
-              child: Icon(
-                _isRaceRecordExpanded ? Icons.arrow_circle_down : Icons.arrow_circle_up,
-                color: Colors.green[500],
+
+          Row(
+            children: <Widget>[
+              GestureDetector(
+                onTap: () => OddsFinderDialog(
+                  context: context,
+                  widget: HorseFinishingPositionAlert(
+                    shutsubaHistoryList: _shutsubaHistoryList ?? <ShutsubaHistoryModel>[],
+                  ),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 10, top: 5, bottom: 5),
+                  child: Icon(Icons.grid_view, color: Colors.green[500]),
+                ),
               ),
-            ),
+
+              const SizedBox(width: 5),
+
+              GestureDetector(
+                onTap: () {
+                  setState(() => _isRaceRecordExpanded = !_isRaceRecordExpanded);
+                },
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 10, top: 5, bottom: 5),
+                  child: Icon(
+                    _isRaceRecordExpanded ? Icons.arrow_circle_down : Icons.arrow_circle_up,
+                    color: Colors.green[500],
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
