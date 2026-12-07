@@ -100,10 +100,15 @@ class _PastRaceOddsTransitionAlertState extends ConsumerState<PastRaceOddsTransi
   final Set<String> _fetchedSecondAiDates = <String>{};
 
   /// 1日分の AI 予想を取る通信の待ち時間の上限（サーバーは普段1秒ほどで返す）
-  static const Duration _aiByDateTimeout = Duration(seconds: 15);
+  // static const Duration _aiByDateTimeout = Duration(seconds: 15);   // 旧（〜12/5）
+  // @ANCHOR-20261205-AI-BY-DATE-WAIT-LONGER  今週の開催日（土曜の洗い替えまで）は、サーバが1日分の予想をその場で組み立てるので
+  //   15秒を超えることがある（12/5 夜）。15秒で打ち切って取り直すと、サーバに同じ重い仕事を重ねるだけで、いつまでも出なかった。
+  //   サーバの打ち切り（120秒）より少し短い100秒まで待つ。
+  static const Duration _aiByDateTimeout = Duration(seconds: 100);
 
-  /// 1日分の AI 予想を取る通信の最大回数（最初の1回＋自動の取り直し1回）
-  static const int _aiByDateMaxAttempts = 2;
+  /// 1日分の AI 予想を取る通信の最大回数
+  // static const int _aiByDateMaxAttempts = 2;   // 旧（〜12/5）：最初の1回＋自動の取り直し1回
+  static const int _aiByDateMaxAttempts = 1;   // @ANCHOR-20261205-AI-BY-DATE-WAIT-LONGER  取り直しで重い仕事を重ねない
 
   final Map<String, String?> _firstAiTextMap = <String, String?>{};
 
@@ -256,15 +261,16 @@ class _PastRaceOddsTransitionAlertState extends ConsumerState<PastRaceOddsTransi
     }
   }
 
-  /// 複数日付の AI を、一斉にではなく1日ずつ順番に取得する
-  Future<void> _fetchAiForDatesInOrder(List<String> dates) async {
-    for (final String d in dates) {
-      if (!mounted) {
-        return;
-      }
-      await _fetchAiForDate(d);
-    }
-  }
+  // @ANCHOR-20261206-PAST-TOP-OPEN-REMOVED  いちばん上の「OPEN」を消したので使わなくなった（〜12/6）
+  // /// 複数日付の AI を、一斉にではなく1日ずつ順番に取得する
+  // Future<void> _fetchAiForDatesInOrder(List<String> dates) async {
+    // for (final String d in dates) {
+      // if (!mounted) {
+        // return;
+      // }
+      // await _fetchAiForDate(d);
+    // }
+  // }
 
   /// 指定した日付の全レースの払戻金をまとめて取得する（取得済みの日付は取り直さない）。
   Future<void> _fetchPayoutsForDate(String date) async {
@@ -467,13 +473,14 @@ class _PastRaceOddsTransitionAlertState extends ConsumerState<PastRaceOddsTransi
 
     final Map<String, List<SummaryModel>> summaryMap = summaryState.summaryMap;
 
-    final bool allOpen = summaryDateBashoMap.entries.every(
-      (MapEntry<String, List<String>> e) => e.value.every((String e2) => _expandedByDate['${e.key}_$e2'] ?? false),
-    );
+    // @ANCHOR-20261206-PAST-TOP-OPEN-REMOVED  いちばん上の「OPEN」を消したので、全部開いているか／どれか開いているかの判定は使わなくなった
+    // final bool allOpen = summaryDateBashoMap.entries.every(
+      // (MapEntry<String, List<String>> e) => e.value.every((String e2) => _expandedByDate['${e.key}_$e2'] ?? false),
+    // );
 
-    final bool anyOpen = summaryDateBashoMap.entries.any(
-      (MapEntry<String, List<String>> e) => e.value.any((String e2) => _expandedByDate['${e.key}_$e2'] ?? false),
-    );
+    // final bool anyOpen = summaryDateBashoMap.entries.any(
+      // (MapEntry<String, List<String>> e) => e.value.any((String e2) => _expandedByDate['${e.key}_$e2'] ?? false),
+    // );
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -488,29 +495,30 @@ class _PastRaceOddsTransitionAlertState extends ConsumerState<PastRaceOddsTransi
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: <Widget>[
-                    Row(
+                    const Row(
                       children: <Widget>[
-                        const Text('過去レースのオッズ遷移表', style: TextStyle(fontSize: 12)),
-                        const SizedBox(width: 5),
-                        _buildToggleButton(
-                          isOpen: allOpen,
-                          onTap: () {
-                            setState(() {
-                              for (final MapEntry<String, List<String>> entry in summaryDateBashoMap.entries) {
-                                for (final String e2 in entry.value) {
-                                  _expandedByDate['${entry.key}_$e2'] = !anyOpen;
-                                }
-                              }
-                            });
-                            if (!anyOpen) {
-                              summaryDateBashoMap.keys.forEach(_fetchPayoutsForDate);
-                            }
-                          },
-                          onSecondAiFetch: () {
-                            // 全日付を一斉に呼ばず、1日ずつ順番にまとめて取得する
-                            _fetchAiForDatesInOrder(summaryDateBashoMap.keys.toList());
-                          },
-                        ),
+                        Text('過去レースのオッズ遷移表', style: TextStyle(fontSize: 12)),
+                        // @ANCHOR-20261206-PAST-TOP-OPEN-REMOVED  いちばん上の「OPEN」は消す（全部の日付を1日ずつ順に取りに行くため、いちばん重い。12/5 豊田）
+                        // const SizedBox(width: 5),
+                        // _buildToggleButton(
+                          // isOpen: allOpen,
+                          // onTap: () {
+                            // setState(() {
+                              // for (final MapEntry<String, List<String>> entry in summaryDateBashoMap.entries) {
+                                // for (final String e2 in entry.value) {
+                                  // _expandedByDate['${entry.key}_$e2'] = !anyOpen;
+                                // }
+                              // }
+                            // });
+                            // if (!anyOpen) {
+                              // summaryDateBashoMap.keys.forEach(_fetchPayoutsForDate);
+                            // }
+                          // },
+                          // onSecondAiFetch: () {
+                            // // 全日付を一斉に呼ばず、1日ずつ順番にまとめて取得する
+                            // _fetchAiForDatesInOrder(summaryDateBashoMap.keys.toList());
+                          // },
+                        // ),
                       ],
                     ),
                     Row(

@@ -55,7 +55,9 @@ print('build_id.txt / index.html / flutter_bootstrap.js: v=${VERSION} を付与�
 EOF
 
 echo "=== ⑤ サーバーへ転送 ==="
-rsync -avz --delete --ignore-times build/web/ centos@49.212.166.123:/var/www/horse_odds_finder/public/horse_odds_finder/
+# rsync -avz --delete --ignore-times build/web/ centos@49.212.166.123:/var/www/horse_odds_finder/public/horse_odds_finder/   # 旧（〜12/7：Mac の .DS_Store も送っていた）
+# 12/7：Mac の .DS_Store を送らない（assets/images/.DS_Store がビルドに入ってサーバへ送られていたため）
+rsync -avz --delete --ignore-times --exclude '.DS_Store' build/web/ centos@49.212.166.123:/var/www/horse_odds_finder/public/horse_odds_finder/
 
 echo "=== ⑥ Cloudflareキャッシュクリア ==="
 curl -s -X POST "https://api.cloudflare.com/client/v4/zones/${ZONE_ID}/purge_cache" \

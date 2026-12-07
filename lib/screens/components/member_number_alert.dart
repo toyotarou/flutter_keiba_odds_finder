@@ -112,13 +112,14 @@ class _MemberNumberAlertState extends ConsumerState<MemberNumberAlert> {
           ),
           const SizedBox(height: 12),
 
-          // 豊田さんの簡単入力（login_screen.dart の「toyoda」ボタンと同じ。12/1 豊田さん依頼）。販売の前に必ず消す
-          ElevatedButton(
-            onPressed: () {
-              _adminPasswordController.text = 'hidechy4819';
-            },
-            child: const Text('toyoda'),
-          ),
+          // @ANCHOR-20261207-HIDE-TOYODA-BUTTON2  管理者のパスワードの「toyoda」ボタンも外した（パスワードの文字が Web のアプリに入らないように。ログイン画面と同じ 12/6 の対応の残り）
+          // // 豊田さんの簡単入力（login_screen.dart の「toyoda」ボタンと同じ。12/1 豊田さん依頼）。販売の前に必ず消す
+          // ElevatedButton(
+          // onPressed: () {
+          // _adminPasswordController.text = 'hidechy4819';
+          // },
+          // child: const Text('toyoda'),
+          // ),
 
           const SizedBox(height: 12),
           if (_errorText != null) ...<Widget>[

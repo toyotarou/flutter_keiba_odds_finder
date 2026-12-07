@@ -35,6 +35,9 @@ class _TermsAlertState extends ConsumerState<TermsAlert> with ControllersMixin<T
 
   /// premium・special の人か。「AI予想について」「馬眼力指数について」は、この人たちにだけ見せる
   ///   （standard・medium には AI予想・馬眼力指数を出していないため。豊田さん 12/3）
+  /// @ANCHOR-20261206-HIDE-OLD-BAGANRIKI-INDEX  旧・馬眼力指数の説明のボタンを出すか（よっしーさん 12/5：外す）
+  static const bool _showOldBaganrikiIndexExplain = false;
+
   bool get _isPremiumCourse {
     final String? course = appParamState.keepLoginUserMap[_loggedInUserId]?.displayCourse;
     return course == 'premium' || course == 'special';
@@ -297,7 +300,10 @@ class _TermsAlertState extends ConsumerState<TermsAlert> with ControllersMixin<T
                       ),
 
                       // @ANCHOR-20261203-TERMS-COURSE  premium・special だけ
-                      if (_isPremiumCourse)
+                      // if (_isPremiumCourse)   // 旧（〜12/6）
+                      // @ANCHOR-20261206-HIDE-OLD-BAGANRIKI-INDEX  旧・馬眼力指数を画面から外したので、その説明のボタンも出さない。
+                      //   新しい馬眼力指数（強化スコア）の説明は「AI予想について」に書いた
+                      if (_showOldBaganrikiIndexExplain && _isPremiumCourse)
                         Material(
                           color: Colors.transparent,
                           borderRadius: BorderRadius.circular(10),

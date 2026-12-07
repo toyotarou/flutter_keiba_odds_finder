@@ -70,15 +70,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     _buildInputCard(),
                     const SizedBox(height: 20),
 
-                    ElevatedButton(
-                      onPressed: () {
-                        _userIdController.text = 'toyohide';
-                        _passwordController.text = 'hidechy4819';
-                      },
-                      child: const Text('toyoda'),
-                    ),
+                    // @ANCHOR-20261206-HIDE-TOYODA-BUTTON  豊田のIDとパスワードを入れる簡単ログインのボタンは出さない（12/5 豊田。お客様に見せる時期が近いため）
+                    //   コメントにしたので、IDとパスワードの文字は Web のアプリ（main.dart.js）にも入らなくなる
+                    // ElevatedButton(
+                    //   onPressed: () {
+                    //     _userIdController.text = 'toyohide';
+                    //     _passwordController.text = 'hidechy4819';
+                    //   },
+                    //   child: const Text('toyoda'),
+                    // ),
 
-                    const SizedBox(height: 20),
+                    // const SizedBox(height: 20),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: <Widget>[

@@ -937,7 +937,9 @@ Map<String, String>? parseRaceMetricNotesJson(dynamic raw) {
   for (final String key in <String>['波乱度', '下位進入度', '大穴進入度']) {
     final dynamic item = raw[key];
     final dynamic note = (item is Map) ? item['note'] : null;
-    if (note is String && note.isNotEmpty) {
+    // if (note is String && note.isNotEmpty) {   // 旧（〜12/6）
+    // @ANCHOR-20261206-HIDE-E5-NOTE  「E5」はお客様には意味が通じないので出さない（12/5 豊田）。ほかの言葉（暫定など）は今までどおり
+    if (note is String && note.isNotEmpty && note != 'E5') {
       notes[key] = note;
     }
   }
@@ -1011,6 +1013,11 @@ typedef _CalibratedRow = ({
 
 /// 強化スコアの係数（2026年9月26・27日、14〜18頭立て25レース・391頭から固定した版）。
 const double _calibratedYellowBeta = 1.102903301455;
+
+/// @ANCHOR-20261206-RENAME-CALIBRATED  強化スコア（CAL_3IN_14_18）を画面に出すときの呼び名。
+///   よっしーさん 12/5：今の馬眼力指数（AI が出した数字）を外し、強化スコアを「馬眼力指数」と呼ぶ。
+///   プログラムの中の名前（calibrated）は変えない。画面に出る文字だけ、ここで変える。
+const String calibratedScoreLabel = '馬眼力指数';
 
 /// 強化スコアの固定表（人気 → M＝発走6分前の単勝中央値、p＝3着内率）。
 const Map<int, ({double median, double placeRate})> _calibratedYellowTable = <int, ({double median, double placeRate})>{
@@ -1235,7 +1242,7 @@ class _AdminPasswordFormState extends State<_AdminPasswordForm> {
             const SizedBox(height: 12),
 
             // 20261201 豊田さんの簡単入力（login_screen.dart・member_number_alert.dart の「toyoda」ボタンと同じ。豊田さん依頼）。販売の前に必ず消す
-            ElevatedButton(onPressed: () => _controller.text = 'hidechy4819', child: const Text('toyoda')),
+            // ElevatedButton(onPressed: () => _controller.text = 'hidechy4819', child: const Text('toyoda')),   // @ANCHOR-20261207-HIDE-TOYODA-BUTTON2  外した（パスワードの文字が Web のアプリに入らないように）
             const SizedBox(height: 12),
 
             if (widget.errorText != null) ...<Widget>[

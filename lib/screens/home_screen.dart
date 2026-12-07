@@ -172,6 +172,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with ControllersMixin<H
   // null = 取得前／取得失敗、count = このユーザーの登録端末数（0 なら通知が許可されていない）
   bool? _pushIsReceive;
   int _pushSubscriptionCount = 0;
+
+  // @ANCHOR-20261205-DRAWER-BADGE-FETCH-ONCE  左メニューの赤い印（件数）の問い合わせ（12/5）
+  //   旧：FutureBuilder の future をその場で作っていたので、メニューを開いていなくても、
+  //       ホーム画面が描き直されるたびに2つの問い合わせが飛んでいた（12/5 13:58〜13:59 に各250回。サーバの受け口が埋まった）。
+  //   今：件数の Future をここに持ち、「メニューを開いたとき」と「ダイアログを閉じたとき」だけ読み直す。
+  Future<int>? _pendingCourseCountFuture;
+  Future<int>? _passwordResetCountFuture;
   bool _pushChanging = false;
 
   String get _mapKey => '${appParamState.selectedScheduleDate}_${appParamState.selectedScheduleKaisuuBashoDay}';
@@ -811,6 +818,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with ControllersMixin<H
 
   /// @ANCHOR-20261201-COURSE-EXPIRED  ログイン中の人のコースが使えない状態か（有効期限切れ・期限なし）。
   ///   利用者の一覧がまだ届いていないときは false（今まで通りレースを出す）。
+  /// @ANCHOR-20261206-COURSE-KNOWN-FIRST  ログイン中の人のコースが分かったか（利用者の一覧が届いたか）。
+  bool get _isCourseKnown => appParamState.keepLoginUserMap[widget.loggedInUserId] != null;
+
+  /// @ANCHOR-20261206-COURSE-KNOWN-FIRST  日付・会場を選ばせてよいか。初めは出さず、コースが分かって、使える人にだけ出す（12/5 豊田の方針）。
+  bool get _canChooseRace => _isCourseKnown && !_isCourseInactive;
+
   bool get _isCourseInactive {
     final LoginUserModel? user = appParamState.keepLoginUserMap[widget.loggedInUserId];
     return user != null && !user.isCourseActive(DateTime.now());
@@ -992,11 +1005,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with ControllersMixin<H
                       ),
 
                       const SizedBox(height: 10),
-                      _buildDateRow(),
+                      // _buildDateRow(),   // 旧（〜12/6）
+                      // @ANCHOR-20261206-COURSE-KNOWN-FIRST  日付の行は、コースが分かって、使える人にだけ出す
+                      if (_canChooseRace) _buildDateRow(),
                       const SizedBox(height: 5),
                     ],
 
-                    if (widget.scheduleDateBashoMap[appParamState.selectedScheduleDate] != null) ...<Widget>[
+                    // if (widget.scheduleDateBashoMap[appParamState.selectedScheduleDate] != null) ...<Widget>[   // 旧（〜12/6）
+                    if (!_canChooseRace) ...<Widget>[
+                      // @ANCHOR-20261206-COURSE-KNOWN-FIRST  コースが分からないあいだ・使えない人には、会場の行も「選択してください」も出さない
+                    ] else if (widget.scheduleDateBashoMap[appParamState.selectedScheduleDate] != null) ...<Widget>[
                       if (appParamState.isShowUpperBox) _buildVenueRow(),
                     ] else ...<Widget>[
                       if (widget.scheduleDateBashoMap.isNotEmpty)
@@ -1005,8 +1023,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with ControllersMixin<H
 
                     // @ANCHOR-20261201-COURSE-EXPIRED  有効期限が切れた人・期限が入っていない人には、レースの中身の代わりに案内を出す
                     //   （special は期限に関係なく見られる。利用者の一覧がまだ届いていないときは、今まで通り）
-                    if (_raceTabs.isNotEmpty && _isCourseInactive)
+                    // if (_raceTabs.isNotEmpty && _isCourseInactive)   // 旧（〜12/6：レースのタブができてから案内を出していた）
+                    // @ANCHOR-20261206-COURSE-KNOWN-FIRST  使えない人には、日付・会場を選ぶ前から案内を出す（12/5 豊田）
+                    if (_isCourseInactive)
                       Expanded(child: _buildCourseInactiveNotice())
+                    else if (!_isCourseKnown)
+                      const SizedBox.shrink()
                     else if (_raceTabs.isNotEmpty)
                       Expanded(child: _buildRaceTabSection())
                     else if (widget.scheduleDateBashoMap[appParamState.selectedScheduleDate] != null)
@@ -1024,6 +1046,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with ControllersMixin<H
       onDrawerChanged: (bool isOpened) {
         raceOverlayDrawerOpen = isOpened;
         raceOverlayHiddenNotifier.value = isOpened;
+        // @ANCHOR-20261205-DRAWER-BADGE-FETCH-ONCE  メニューを開いたときだけ、赤い印の件数を読み直す
+        if (isOpened && mounted) {
+          setState(_reloadAdminBadgeCounts);
+        }
       },
 
       bottomNavigationBar: SafeArea(
@@ -1062,6 +1088,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with ControllersMixin<H
   /// @ANCHOR-20261201-ADMIN-IN-DRAWER  ドロアの1行（頭に馬のアイコン・下線。ほかの行と同じ見た目）。
   /// [badgeCount] が1以上なら、行の右に赤い印（件数）を出す。
   /// 20261201 [trailing] を渡すと、ラベルの右に置く（medium の候補馬の日付・会場など）。（豊田さん）
+  /// @ANCHOR-20261205-DRAWER-BADGE-FETCH-ONCE  件数を1つ読む（読めないときは 0）。
+  Future<int> _fetchAdminBadgeCount(APIPath path) async {
+    try {
+      final Map<String, dynamic> data = (await ref.read(httpClientProvider).get(path: path)) as Map<String, dynamic>;
+      return (data['count'] as num?)?.toInt() ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  /// @ANCHOR-20261205-DRAWER-BADGE-FETCH-ONCE  左メニューの赤い印の件数を読み直す（メニューを開いたとき・ダイアログを閉じたときだけ呼ぶ）。
+  void _reloadAdminBadgeCounts() {
+    _pendingCourseCountFuture = _fetchAdminBadgeCount(APIPath.getPendingCourseUserCount);
+    _passwordResetCountFuture = _fetchAdminBadgeCount(APIPath.getPasswordResetRequestCount);
+  }
+
   Widget _buildDrawerRow({required String label, required VoidCallback onTap, int badgeCount = 0, Widget? trailing}) {
     return Padding(
       padding: const EdgeInsets.all(8.0),
@@ -1235,16 +1277,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with ControllersMixin<H
                     // @ANCHOR-20261204-PENDING-COURSE-BADGE  期限の入っていないメール登録の人がいれば、赤い印（件数）を出す（豊田さん 12/4）
                     //   印があるときは「期限設定なし」で絞った状態で開く。閉じたら件数を読み直す。読めないときは印を出さない。
                     FutureBuilder<int>(
-                      future: () async {
-                        try {
-                          final Map<String, dynamic> data =
-                              (await ref.read(httpClientProvider).get(path: APIPath.getPendingCourseUserCount))
-                                  as Map<String, dynamic>;
-                          return (data['count'] as num?)?.toInt() ?? 0;
-                        } catch (_) {
-                          return 0;
-                        }
-                      }(),
+                      // future: () async {
+                      //   try {
+                      //     final Map<String, dynamic> data =
+                      //         (await ref.read(httpClientProvider).get(path: APIPath.getPendingCourseUserCount))
+                      //             as Map<String, dynamic>;
+                      //     return (data['count'] as num?)?.toInt() ?? 0;
+                      //   } catch (_) {
+                      //     return 0;
+                      //   }
+                      // }(),   // 旧（〜12/5）：描き直すたびに問い合わせていた
+                      future: _pendingCourseCountFuture,   // @ANCHOR-20261205-DRAWER-BADGE-FETCH-ONCE
                       builder: (BuildContext context, AsyncSnapshot<int> snapshot) {
                         final int pendingCount = snapshot.data ?? 0;
                         return _buildDrawerRow(
@@ -1259,7 +1302,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with ControllersMixin<H
                               ),
                             );
                             if (mounted) {
-                              setState(() {});
+                              // setState(() {});   // 旧（〜12/5）
+                              setState(_reloadAdminBadgeCounts);   // @ANCHOR-20261205-DRAWER-BADGE-FETCH-ONCE  閉じたら読み直す
                             }
                           },
                         );
@@ -1269,16 +1313,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with ControllersMixin<H
                     // @ANCHOR-20261201-PASSWORD-RESET  パスワードを戻してほしいというお願いがあれば、赤い印（件数）を出す
                     //   左のメニューを開くたびに件数を読む。読めないときは印を出さない。
                     FutureBuilder<int>(
-                      future: () async {
-                        try {
-                          final Map<String, dynamic> data =
-                              (await ref.read(httpClientProvider).get(path: APIPath.getPasswordResetRequestCount))
-                                  as Map<String, dynamic>;
-                          return (data['count'] as num?)?.toInt() ?? 0;
-                        } catch (_) {
-                          return 0;
-                        }
-                      }(),
+                      // future: () async {
+                      //   try {
+                      //     final Map<String, dynamic> data =
+                      //         (await ref.read(httpClientProvider).get(path: APIPath.getPasswordResetRequestCount))
+                      //             as Map<String, dynamic>;
+                      //     return (data['count'] as num?)?.toInt() ?? 0;
+                      //   } catch (_) {
+                      //     return 0;
+                      //   }
+                      // }(),   // 旧（〜12/5）：描き直すたびに問い合わせていた
+                      future: _passwordResetCountFuture,   // @ANCHOR-20261205-DRAWER-BADGE-FETCH-ONCE
                       builder: (BuildContext context, AsyncSnapshot<int> snapshot) {
                         return _buildDrawerRow(
                           label: '会員番号の発行（メールなしの方）',
@@ -1290,7 +1335,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with ControllersMixin<H
                             );
                             // 会員番号の画面でパスワードを戻したら件数が減るので、閉じたら読み直す
                             if (mounted) {
-                              setState(() {});
+                              // setState(() {});   // 旧（〜12/5）
+                              setState(_reloadAdminBadgeCounts);   // @ANCHOR-20261205-DRAWER-BADGE-FETCH-ONCE
                             }
                           },
                         );

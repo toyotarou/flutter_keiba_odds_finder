@@ -79,6 +79,18 @@ class _TotalForecastDisplayAlertState extends ConsumerState<TotalForecastDisplay
   Set<int> _highProbabilityPopularities = <int>{};
   Map<int, double?> _aiPickupIndexes = <int, double?>{};
 
+  /// @ANCHOR-20261206-RENAME-CALIBRATED  予想総括の2列目に出す馬眼力指数（強化スコア）。馬番 → 点数・6頭の中の順位。
+  ///   14〜18頭立ての1〜6番人気だけ（standard の黄色の箱と同じ計算 calcCalibratedYellowList）。それ以外の馬・レースは空。
+  late final Map<int, ({double score, int bandRank})> _calibratedByHorseNo =
+      <int, ({double score, int bandRank})>{
+        for (final ({int horseNo, String odds, int popularityRank, double score, int bandRank}) e
+            in calcCalibratedYellowList(widget.displayList))
+          e.horseNo: (score: e.score, bandRank: e.bandRank),
+      };
+
+  /// @ANCHOR-20261206-HIDE-OLD-BAGANRIKI-INDEX  旧・馬眼力指数（AI が出した数字）を出すか。よっしーさん 12/5：画面から外す。コードは残す
+  static const bool _showOldBaganrikiIndex = false;
+
   static const double _w0 = 60;
   static const double _w1 = 40;
 
@@ -164,7 +176,8 @@ class _TotalForecastDisplayAlertState extends ConsumerState<TotalForecastDisplay
     // medium コースのときは、馬眼力指数（AI が出した数字）を読まない
     await Future.wait(<Future<void>>[
       _fetchHighProbabilityHorses(),
-      if (widget.mediumBandByHorseNo == null) _fetchBaganrikiIndex(),
+      // if (widget.mediumBandByHorseNo == null) _fetchBaganrikiIndex(),   // 旧（〜12/6）
+      if (_showOldBaganrikiIndex && widget.mediumBandByHorseNo == null) _fetchBaganrikiIndex(),   // @ANCHOR-20261206-HIDE-OLD-BAGANRIKI-INDEX  出さない数字は、サーバにも取りに行かない（軽量化）
     ]);
     _loadingTimer?.cancel();
     _loadingTimer = null;
@@ -424,12 +437,18 @@ class _TotalForecastDisplayAlertState extends ConsumerState<TotalForecastDisplay
         border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
         borderRadius: BorderRadius.circular(6),
       ),
+      // @ANCHOR-20261206-METRICS-ALIGN  3つの見出しの頭をそろえる（12/5 実機 Pixel 6a で、添える言葉の有無で高さがずれていた）
+      //   上端でそろえ、3つを同じ幅にする
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          _buildMetricItem('波乱度', metrics['波乱度'], stars(metrics['波乱度']), widget.raceMetricNotes?['波乱度']),
-          _buildMetricItem('下位進入度', metrics['下位進入度'], stars(metrics['下位進入度']), widget.raceMetricNotes?['下位進入度']),
-          _buildMetricItem('大穴進入度', metrics['大穴進入度'], stars(metrics['大穴進入度']), widget.raceMetricNotes?['大穴進入度']),
+          // _buildMetricItem('波乱度', metrics['波乱度'], stars(metrics['波乱度']), widget.raceMetricNotes?['波乱度']),
+          // _buildMetricItem('下位進入度', metrics['下位進入度'], stars(metrics['下位進入度']), widget.raceMetricNotes?['下位進入度']),
+          // _buildMetricItem('大穴進入度', metrics['大穴進入度'], stars(metrics['大穴進入度']), widget.raceMetricNotes?['大穴進入度']),   // 旧（〜12/6）
+          Expanded(child: _buildMetricItem('波乱度', metrics['波乱度'], stars(metrics['波乱度']), widget.raceMetricNotes?['波乱度'])),
+          Expanded(child: _buildMetricItem('下位進入度', metrics['下位進入度'], stars(metrics['下位進入度']), widget.raceMetricNotes?['下位進入度'])),
+          Expanded(child: _buildMetricItem('大穴進入度', metrics['大穴進入度'], stars(metrics['大穴進入度']), widget.raceMetricNotes?['大穴進入度'])),
         ],
       ),
     );
@@ -468,7 +487,8 @@ class _TotalForecastDisplayAlertState extends ConsumerState<TotalForecastDisplay
               ),
               Expanded(
                 child: Text(
-                  '期待数値',
+                  // '期待数値',   // 旧（〜12/6）
+                  calibratedScoreLabel,   // @ANCHOR-20261206-RENAME-CALIBRATED
                   style: TextStyle(fontSize: 11, color: Colors.white54, fontWeight: FontWeight.bold),
                 ),
               ),
@@ -489,7 +509,11 @@ class _TotalForecastDisplayAlertState extends ConsumerState<TotalForecastDisplay
             ],
           ),
 
-          Text('オッズ表示、期待数値の計算には発走6分前のオッズを使用しています。', style: TextStyle(color: Colors.greenAccent, fontSize: 10)),
+          // Text('オッズ表示、期待数値の計算には発走6分前のオッズを使用しています。', style: TextStyle(color: Colors.greenAccent, fontSize: 10)),   // 旧（〜12/6）
+          Text(
+            'オッズ表示、$calibratedScoreLabelの計算には発走6分前のオッズを使用しています。$calibratedScoreLabelは14〜18頭立ての1〜6番人気だけに出ます。',
+            style: TextStyle(color: Colors.greenAccent, fontSize: 10),
+          ),
         ],
       ),
     );
@@ -511,16 +535,21 @@ class _TotalForecastDisplayAlertState extends ConsumerState<TotalForecastDisplay
         ? widget.mediumBandByHorseNo!.containsKey(item.num)
         : _aiPickupNums.contains(item.num);
     final bool hasAnalysis = _highProbabilityPopularities.contains(popularity);
-    final bool isInHighlight = pickupPopularitySet.contains(popularity);
-
-    String upsetScore = '';
-    if (medianModel != null) {
-      final double medianDouble = double.tryParse(medianByRank(medianModel, popularity)) ?? 0;
-      final double oddsVal = double.tryParse(item.odds) ?? 0;
-      if (medianDouble > 0 && oddsVal > 0) {
-        upsetScore = (medianDouble / oddsVal).toStringAsFixed(2);
-      }
-    }
+    // final bool isInHighlight = pickupPopularitySet.contains(popularity);
+    //
+    // String upsetScore = '';
+    // if (medianModel != null) {
+    //   final double medianDouble = double.tryParse(medianByRank(medianModel, popularity)) ?? 0;
+    //   final double oddsVal = double.tryParse(item.odds) ?? 0;
+    //   if (medianDouble > 0 && oddsVal > 0) {
+    //     upsetScore = (medianDouble / oddsVal).toStringAsFixed(2);
+    //   }
+    // }   // 旧（〜12/6：2列目は期待数値）
+    // @ANCHOR-20261206-RENAME-CALIBRATED  2列目は期待数値をやめて、馬眼力指数（強化スコア）にする（よっしーさん 12/5・豊田決定）
+    //   値がある馬（14〜18頭立ての1〜6番人気）は黄色で出す。それ以外は「-」
+    final ({double score, int bandRank})? calibrated = _calibratedByHorseNo[item.num];
+    final bool isInHighlight = calibrated != null;
+    final String upsetScore = calibrated == null ? '' : calibrated.score.toStringAsFixed(2);
 
     String faultRatio = '';
     if (index + 1 < widget.displayList.length) {
@@ -546,7 +575,8 @@ class _TotalForecastDisplayAlertState extends ConsumerState<TotalForecastDisplay
             children: <Widget>[
               Stack(
                 children: <Widget>[
-                  if (_aiPickupIndexes[item.num] != null) ...<Widget>[
+                  // if (_aiPickupIndexes[item.num] != null) ...<Widget>[   // 旧（〜12/6）
+                  if (_showOldBaganrikiIndex && _aiPickupIndexes[item.num] != null) ...<Widget>[
                     Positioned(
                       right: 0,
                       top: 0,

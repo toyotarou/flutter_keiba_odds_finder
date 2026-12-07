@@ -72,6 +72,10 @@ class _AiAnalysisDisplayAlertState extends ConsumerState<AiAnalysisDisplayAlert>
   final Map<String, RaceResultPayoutModel> _payoutMap = <String, RaceResultPayoutModel>{};
   Map<int, double?> _baganrikiIndexMap = <int, double?>{};
 
+  /// @ANCHOR-20261206-HIDE-OLD-BAGANRIKI-INDEX  旧・馬眼力指数（AI が出した数字）と ◎有力〜✕妙味薄 の札を出すか。
+  ///   よっしーさん 12/5：今の馬眼力指数は画面から外す（強化スコアを「馬眼力指数」と呼ぶため）。コードは残す
+  static const bool _showOldBaganrikiIndex = false;
+
   /// 過去レースから呼ばれた場合は override 値を、そうでなければ appParamState の値を使う
   String get _effectiveDate => widget.overrideDate ?? appParamState.selectedScheduleDate;
 
@@ -107,7 +111,11 @@ class _AiAnalysisDisplayAlertState extends ConsumerState<AiAnalysisDisplayAlert>
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _fetchPayout();
-      _fetchBaganrikiIndex();
+      // _fetchBaganrikiIndex();   // 旧（〜12/6）
+      // @ANCHOR-20261206-HIDE-OLD-BAGANRIKI-INDEX  出さない数字は、サーバにも取りに行かない（軽量化）
+      if (_showOldBaganrikiIndex) {
+        _fetchBaganrikiIndex();
+      }
 
       // 振り返りは起動時に取得しなくなったため、未取得ならここで取得する
       if (ref.read(raceIntrospectionProvider).raceIntrospectionMap.isEmpty) {
@@ -382,12 +390,18 @@ class _AiAnalysisDisplayAlertState extends ConsumerState<AiAnalysisDisplayAlert>
         border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
         borderRadius: BorderRadius.circular(6),
       ),
+      // @ANCHOR-20261206-METRICS-ALIGN  3つの見出しの頭をそろえる（12/5 実機 Pixel 6a で、添える言葉の有無で高さがずれていた）
+      //   上端でそろえ、3つを同じ幅にする
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          _buildMetricItem('波乱度', metrics['波乱度'], stars(metrics['波乱度']), widget.raceMetricNotes?['波乱度']),
-          _buildMetricItem('下位進入度', metrics['下位進入度'], stars(metrics['下位進入度']), widget.raceMetricNotes?['下位進入度']),
-          _buildMetricItem('大穴進入度', metrics['大穴進入度'], stars(metrics['大穴進入度']), widget.raceMetricNotes?['大穴進入度']),
+          // _buildMetricItem('波乱度', metrics['波乱度'], stars(metrics['波乱度']), widget.raceMetricNotes?['波乱度']),
+          // _buildMetricItem('下位進入度', metrics['下位進入度'], stars(metrics['下位進入度']), widget.raceMetricNotes?['下位進入度']),
+          // _buildMetricItem('大穴進入度', metrics['大穴進入度'], stars(metrics['大穴進入度']), widget.raceMetricNotes?['大穴進入度']),   // 旧（〜12/6）
+          Expanded(child: _buildMetricItem('波乱度', metrics['波乱度'], stars(metrics['波乱度']), widget.raceMetricNotes?['波乱度'])),
+          Expanded(child: _buildMetricItem('下位進入度', metrics['下位進入度'], stars(metrics['下位進入度']), widget.raceMetricNotes?['下位進入度'])),
+          Expanded(child: _buildMetricItem('大穴進入度', metrics['大穴進入度'], stars(metrics['大穴進入度']), widget.raceMetricNotes?['大穴進入度'])),
         ],
       ),
     );
@@ -469,6 +483,8 @@ class _AiAnalysisDisplayAlertState extends ConsumerState<AiAnalysisDisplayAlert>
 
     return Stack(
       children: <Widget>[
+        // @ANCHOR-20261206-HIDE-OLD-BAGANRIKI-INDEX
+        if (_showOldBaganrikiIndex)
         Positioned(
           right: 15,
           bottom: 10,
