@@ -4,7 +4,7 @@
 //                人気順の馬の一覧（オッズの推移・急落判定・AI 予想のバッジなど）を表示する。
 // 作成者       : Hideyuki Toyoda
 // 作成日       : 2026-07-08
-// 最終更新日   : 2026-11-17
+// 最終更新日   : 2026-12-07
 // =============================================================================
 
 import 'dart:async';
@@ -2064,7 +2064,9 @@ class _RaceContentPageState extends ConsumerState<RaceContentPage> with Controll
             // if (!_isPremiumCourse && !_isMediumCourse) _buildStandardYellowSection(displayList: sixMinDisplayList),   // 旧（〜12/6）
             // @ANCHOR-20261206-STANDARD-CALIBRATED-ONLY  standard は強化スコア（馬眼力指数）の箱だけ。14〜18頭立て以外は箱ごと出さない
             //   @ANCHOR-20261206-COURSE-KNOWN-FIRST  コースが分かるまでは出さない
-            if (_isStandardCourse)
+            // if (_isStandardCourse)   // 旧（〜12/7）
+            // @ANCHOR-20261207-PREMIUM-CALIBRATED-BOX  premium・special のレース画面にも、standard と同じ馬眼力指数の箱を出す（豊田さん 12/7・よっしーさんが出すと思っているため。不要になったら外す）
+            if (_isStandardCourse || _isPremiumCourse)
               _buildCalibratedYellowBox(
                 displayList: sixMinDisplayList,
                 header: const Text('$calibratedScoreLabel（1〜6番人気）', style: TextStyle(fontSize: 10, color: Colors.yellowAccent)),
