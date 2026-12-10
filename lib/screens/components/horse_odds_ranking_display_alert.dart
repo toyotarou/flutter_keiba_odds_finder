@@ -25,6 +25,7 @@ import '../../models/race_model.dart';
 import '../../models/race_result_model.dart';
 import '../../models/summary_model.dart';
 import '../../utility/functions.dart';
+import '../parts/horse_loading_indicator.dart';
 import '../parts/odds_finder_dialog.dart';
 import '../parts/odds_finder_overlay.dart';
 import 'horse_race_result_display_alert.dart';
@@ -622,7 +623,9 @@ class _HorseOddsRankingDisplayAlertState extends ConsumerState<HorseOddsRankingD
     };
 
     if (data.horseNum == 0) {
-      return const Center(child: CircularProgressIndicator(color: Colors.greenAccent));
+      // return const Center(child: CircularProgressIndicator(color: Colors.greenAccent));
+      // 20261210 ぐるぐるを、馬が走るアニメーション（HorseLoadingIndicator）に変更
+      return const Center(child: HorseLoadingIndicator());
     }
 
     _currentHorseNum = data.horseNum;

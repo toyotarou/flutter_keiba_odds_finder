@@ -14,6 +14,7 @@ import '../../extensions/extensions.dart';
 import '../../models/horse_model.dart';
 import '../../models/race_result_payout_model.dart';
 import '../../utility/functions.dart';
+import '../parts/horse_loading_indicator.dart';
 
 /// 払戻金表示（ざっくり版）
 /// 作りは ai_analysis_display_alert.dart に合わせている（Scaffold + DefaultTextStyle + Padding(20)）
@@ -253,7 +254,9 @@ class _PayoutDataDisplayAlertState extends ConsumerState<PayoutDataDisplayAlert>
   /// 券種ごとの払戻金を表示する。読み込み中・失敗・データなしのときはその旨を表示する。
   Widget _buildBody(RaceResultPayoutModel? payout) {
     if (_isLoading) {
-      return const Center(child: CircularProgressIndicator());
+      // return const Center(child: CircularProgressIndicator());
+      // 20261210 ぐるぐるを、馬が走るアニメーション（HorseLoadingIndicator）に変更
+      return const Center(child: HorseLoadingIndicator());
     }
 
     // 通信失敗は「データなし」と区別し、再読み込みできるようにする

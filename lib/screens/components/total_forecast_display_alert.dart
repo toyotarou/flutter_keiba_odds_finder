@@ -19,6 +19,7 @@ import '../../models/popularity_rank_odds_median_model.dart';
 import '../../models/race_model.dart';
 import '../../utility/functions.dart';
 import '../parts/dashed_line_painter.dart';
+import '../parts/horse_loading_indicator.dart';
 
 /// 予想総括の画面。
 class TotalForecastDisplayAlert extends ConsumerStatefulWidget {
@@ -235,7 +236,9 @@ class _TotalForecastDisplayAlertState extends ConsumerState<TotalForecastDisplay
   @override
   Widget build(BuildContext context) {
     if (_isLoading) {
-      return const Center(child: CircularProgressIndicator(color: Colors.yellowAccent));
+      // return const Center(child: CircularProgressIndicator(color: Colors.yellowAccent));
+      // 20261210 ぐるぐるを、馬が走るアニメーション（HorseLoadingIndicator）に変更
+      return const Center(child: HorseLoadingIndicator());
     }
 
     final String mapKey = '${_effectiveDate}_$_effectiveKbd';

@@ -41,6 +41,7 @@ import '../components/payout_data_display_alert.dart';
 
 import '../components/total_forecast_display_alert.dart';
 import '../parts/dashed_line_painter.dart';
+import '../parts/horse_loading_indicator.dart';
 import '../parts/odds_finder_dialog.dart';
 import '../parts/odds_up_down_icon.dart';
 
@@ -306,11 +307,18 @@ class _RaceContentPageState extends ConsumerState<RaceContentPage> with Controll
         // レースを開いた時点ではAIを呼ばず、保存済みの結果だけを取りに行く。
         //   AI予想は6分前オッズのあとにサーバの補完（先回り実行）が作っておく。
         //   未保存なら何もしない（_firstAiOk は false のまま）。AIは「AI予想」ボタンを押したときに呼ぶ。
-        _fetchAiPickup(cacheOnly: true).then((_) {
+        // _fetchAiPickup(cacheOnly: true).then((_) {
+        //   if (mounted && _firstAiOk) {
+        //     _fetchSecondAiOpinion(cacheOnly: true);
+        //   }
+        // });
+        // 20261210 1st → 2nd の間でぐるぐるが一度消えて再表示されるので、2つ合わせて1回のぐるぐるにする
+        _beginAiFetch();
+        _fetchAiPickup(cacheOnly: true).then((_) async {
           if (mounted && _firstAiOk) {
-            _fetchSecondAiOpinion(cacheOnly: true);
+            await _fetchSecondAiOpinion(cacheOnly: true);
           }
-        });
+        }).whenComplete(_endAiFetch);
       }
     });
   }
@@ -521,11 +529,17 @@ class _RaceContentPageState extends ConsumerState<RaceContentPage> with Controll
     if (!mounted) {
       return false;
     }
-    if (!_firstAiOk) {
-      await _fetchAiPickup();
-    }
-    if (mounted && _firstAiOk && !_mergedReceived) {
-      await _fetchSecondAiOpinion();
+    // 20261210 1st → 2nd の取り直しも、1回のぐるぐるにまとめる
+    _beginAiFetch();
+    try {
+      if (!_firstAiOk) {
+        await _fetchAiPickup();
+      }
+      if (mounted && _firstAiOk && !_mergedReceived) {
+        await _fetchSecondAiOpinion();
+      }
+    } finally {
+      _endAiFetch();
     }
     return mounted && _firstAiOk;
   }
@@ -2065,7 +2079,7 @@ class _RaceContentPageState extends ConsumerState<RaceContentPage> with Controll
             // @ANCHOR-20261206-STANDARD-CALIBRATED-ONLY  standard は強化スコア（馬眼力指数）の箱だけ。14〜18頭立て以外は箱ごと出さない
             //   @ANCHOR-20261206-COURSE-KNOWN-FIRST  コースが分かるまでは出さない
             // if (_isStandardCourse)   // 旧（〜12/7）
-            // @ANCHOR-20261207-PREMIUM-CALIBRATED-BOX  premium・special のレース画面にも、standard と同じ馬眼力指数の箱を出す（豊田さん 12/7・よっしーさんが出すと思っているため。不要になったら外す）
+            // @ANCHOR-20261207-PREMIUM-CALIBRATED-BOX  premium・special のレース画面にも、standard と同じ馬眼力指数の箱を出す（豊田さん 12/7）
             if (_isStandardCourse || _isPremiumCourse)
               _buildCalibratedYellowBox(
                 displayList: sixMinDisplayList,
@@ -2082,7 +2096,9 @@ class _RaceContentPageState extends ConsumerState<RaceContentPage> with Controll
         ),
         if (_showAiLoading)
           const Positioned.fill(
-            child: Center(child: CircularProgressIndicator(color: Colors.white70, strokeWidth: 2)),
+            // child: Center(child: CircularProgressIndicator(color: Colors.white70, strokeWidth: 2)),
+            // 20261210 ぐるぐるを、馬が走るアニメーション（HorseLoadingIndicator）に変更
+            child: Center(child: HorseLoadingIndicator()),
           ),
       ],
     );

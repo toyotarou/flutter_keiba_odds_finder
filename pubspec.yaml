@@ -63,6 +63,7 @@ flutter:
   assets:
     - assets/images/
     - assets/race_grade_icon/
+    - assets/horse_run/
 
   fonts:
     - family: Kanteiryu

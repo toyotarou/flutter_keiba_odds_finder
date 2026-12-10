@@ -3,7 +3,7 @@
 // 概要         : 開発者向けお知らせの画面（管理者用）。1週間の時間割カレンダー形式で表示する。
 // 作成者       : Hideyuki Toyoda
 // 作成日       : 2026-08-25
-// 最終更新日   : 2026-12-07
+// 最終更新日   : 2026-12-08
 // =============================================================================
 
 import 'package:flutter/material.dart';
@@ -340,7 +340,17 @@ class _NewsBlockState extends State<_NewsBlock> {
         widgetDisplayOverlay(
           context: context,
           tapPosition: details.globalPosition,
-          displayDuration: const Duration(seconds: 3),
+          // displayDuration: const Duration(seconds: 3),   // 旧（〜12/8）
+          // @ANCHOR-20261208-NEWS-FLOAT-LONGER  説明が長くて3秒では読めない（豊田さん 12/8）。
+          //   時間では消さず、画面をもう一度タップしたら消す（closeOnTap）。消えたらブロックの色を戻す
+          closeOnTap: true,
+          onClosed: () {
+            if (mounted) {
+              setState(() {
+                _isTapped = false;
+              });
+            }
+          },
           child: Container(
             constraints: const BoxConstraints(maxWidth: 200),
             padding: const EdgeInsets.all(12),
@@ -375,13 +385,13 @@ class _NewsBlockState extends State<_NewsBlock> {
             ),
           ),
         );
-        Future<void>.delayed(const Duration(seconds: 3), () {
-          if (mounted) {
-            setState(() {
-              _isTapped = false;
-            });
-          }
-        });
+        // Future<void>.delayed(const Duration(seconds: 3), () {
+        //   if (mounted) {
+        //     setState(() {
+        //       _isTapped = false;
+        //     });
+        //   }
+        // });   // 旧（〜12/8）。色を戻すのは上の onClosed で行う
       },
       child: Container(
         decoration: BoxDecoration(
