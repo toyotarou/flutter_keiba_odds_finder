@@ -9,9 +9,10 @@
 
 import 'dart:async';
 
-import 'package:flutter/gestures.dart';   // @ANCHOR-20261214-YELLOW-BOX-DRAG
+import 'package:flutter/gestures.dart'; // @ANCHOR-20261214-YELLOW-BOX-DRAG
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 // 馬アイコンを画像に変えたため未使用になった（2026-11-24）
 // import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:scroll_to_index/scroll_to_index.dart';
@@ -140,7 +141,7 @@ class _RaceContentPageState extends ConsumerState<RaceContentPage> with Controll
   int _aiPendingCount = 0;
   bool _showAiLoading = false;
   Timer? _aiLoadingTimer;
-  DateTime? _aiLoadingShownAt;   // @ANCHOR-20261214-HORSE-LOADING-MINIMUM  馬を出し始めた時刻
+  DateTime? _aiLoadingShownAt; // @ANCHOR-20261214-HORSE-LOADING-MINIMUM  馬を出し始めた時刻
 
   // 人気順カードの展開状態（馬番 → 展開中か）。フロートタイトルを「展開中のカードだけ」に出すために保持する。
   // 値がない馬は appParamState.allExpanded と同じ扱い。allExpanded が切り替わったらクリアする（ExpansionTile の Key も作り直されるため）。
@@ -297,7 +298,7 @@ class _RaceContentPageState extends ConsumerState<RaceContentPage> with Controll
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        _loadLoggedInUserId();   // 20261201 「候補馬」ボタン（medium コース）の出し分け用
+        _loadLoggedInUserId(); // 20261201 「候補馬」ボタン（medium コース）の出し分け用
         // _fetchBaganrikiIndex();   // 旧（〜12/6）
         // @ANCHOR-20261206-HIDE-OLD-BAGANRIKI-INDEX  出さない数字は、サーバにも取りに行かない（軽量化）
         if (_showOldBaganrikiIndex) {
@@ -316,11 +317,13 @@ class _RaceContentPageState extends ConsumerState<RaceContentPage> with Controll
         // });
         // 20261210 1st → 2nd の間でぐるぐるが一度消えて再表示されるので、2つ合わせて1回のぐるぐるにする
         _beginAiFetch();
-        _fetchAiPickup(cacheOnly: true).then((_) async {
-          if (mounted && _firstAiOk) {
-            await _fetchSecondAiOpinion(cacheOnly: true);
-          }
-        }).whenComplete(_endAiFetch);
+        _fetchAiPickup(cacheOnly: true)
+            .then((_) async {
+              if (mounted && _firstAiOk) {
+                await _fetchSecondAiOpinion(cacheOnly: true);
+              }
+            })
+            .whenComplete(_endAiFetch);
       }
     });
   }
@@ -368,7 +371,7 @@ class _RaceContentPageState extends ConsumerState<RaceContentPage> with Controll
       // 未保存（not_ready）のときは取得できていない扱いにする。
       //   ここで _firstAiOk を true にすると、「AI予想」ボタンで取り直しが走らず、空の予想が開く。
       if (data['not_ready'] == true) {
-        _aiNotReady = true;   // 「予想の準備中」の案内を出すため
+        _aiNotReady = true; // 「予想の準備中」の案内を出すため
         return;
       }
       _aiNotReady = false;
@@ -557,7 +560,7 @@ class _RaceContentPageState extends ConsumerState<RaceContentPage> with Controll
       // });   // 旧（〜20261214）0.8秒待ってから出していたため、早く読み終わると馬のアニメが一度も出なかった
       // @ANCHOR-20261214-HORSE-LOADING-NO-WAIT  読み込みを始めたら、すぐ馬のアニメを出す
       if (mounted) {
-        _aiLoadingShownAt = DateTime.now();   // @ANCHOR-20261214-HORSE-LOADING-MINIMUM
+        _aiLoadingShownAt = DateTime.now(); // @ANCHOR-20261214-HORSE-LOADING-MINIMUM
         setState(() => _showAiLoading = true);
       }
     }
@@ -868,33 +871,33 @@ class _RaceContentPageState extends ConsumerState<RaceContentPage> with Controll
                         ),
                         // 馬券締切までのタイマーは表示しないことになったためコメントアウト（2026-11-24）
                         // Container(
-                          // decoration: BoxDecoration(
-                            // border: Border(bottom: BorderSide(color: Colors.white60.withValues(alpha: 0.5))),
-                          // ),
-                          //
-                          // child: Row(
-                            // children: <Widget>[
-                              // Expanded(
-                                // child: Container(
-                                  // alignment: Alignment.topRight,
-                                  // child: const Text('馬券締切まで', style: TextStyle(fontSize: 8, color: Colors.white60)),
-                                // ),
-                              // ),
-                              // SizedBox(
-                                // width: context.screenSize.width * 0.15,
-                                // child: Container(
-                                  // alignment: Alignment.topRight,
-                                  // child: ValueListenableBuilder<int>(
-                                    // valueListenable: _remainingSecondsNotifier,
-                                    // builder: (BuildContext context, int seconds, Widget? _) => Text(
-                                      // _formatCountdown(seconds > 180 ? seconds - 180 : 0),
-                                      // style: const TextStyle(fontSize: 13, color: Colors.white60),
-                                    // ),
-                                  // ),
-                                // ),
-                              // ),
-                            // ],
-                          // ),
+                        // decoration: BoxDecoration(
+                        // border: Border(bottom: BorderSide(color: Colors.white60.withValues(alpha: 0.5))),
+                        // ),
+                        //
+                        // child: Row(
+                        // children: <Widget>[
+                        // Expanded(
+                        // child: Container(
+                        // alignment: Alignment.topRight,
+                        // child: const Text('馬券締切まで', style: TextStyle(fontSize: 8, color: Colors.white60)),
+                        // ),
+                        // ),
+                        // SizedBox(
+                        // width: context.screenSize.width * 0.15,
+                        // child: Container(
+                        // alignment: Alignment.topRight,
+                        // child: ValueListenableBuilder<int>(
+                        // valueListenable: _remainingSecondsNotifier,
+                        // builder: (BuildContext context, int seconds, Widget? _) => Text(
+                        // _formatCountdown(seconds > 180 ? seconds - 180 : 0),
+                        // style: const TextStyle(fontSize: 13, color: Colors.white60),
+                        // ),
+                        // ),
+                        // ),
+                        // ),
+                        // ],
+                        // ),
                         // ),
                       ],
                     ),
@@ -1004,7 +1007,6 @@ class _RaceContentPageState extends ConsumerState<RaceContentPage> with Controll
             ),
 
             // ── r12.2 の確認ボタンはお客さんの画面から外す（新しい予想は非公開の段階のため）。中身は残す ──
-
             if (_hasPayout) ...<Widget>[
               const SizedBox(width: 15),
 
@@ -1806,283 +1808,291 @@ class _RaceContentPageState extends ConsumerState<RaceContentPage> with Controll
                   final bool showForecastButtons =
                       _isMediumCourse || (_isPremiumCourse && (remainingSeconds <= 180 || _firstAiOk));
                   return Row(
-                children: <Widget>[
-                  Material(
-                    key: _analysisButtonKey,
-                    color: Colors.transparent,
-                    borderRadius: BorderRadius.circular(10),
-                    child: InkWell(
-                      onTap: () async {
-                        final BuildContext ctx = context;
-                        final bool found = await _fetchAnalysis();
-                        if (!found && ctx.mounted) {
-                          final RenderBox? renderBox =
-                              _analysisButtonKey.currentContext?.findRenderObject() as RenderBox?;
-                          if (renderBox != null) {
-                            final Offset offset = renderBox.localToGlobal(Offset.zero);
-                            widgetDisplayOverlay(
-                              context: ctx,
-                              tapPosition: Offset(offset.dx, offset.dy - 10),
-                              displayDuration: const Duration(seconds: 3),
-                              child: const Text('合致がありません', style: TextStyle(fontSize: 12, color: Colors.yellowAccent)),
-                            );
-                          }
-                        }
-                      },
-                      borderRadius: BorderRadius.circular(10),
-                      splashColor: Colors.yellowAccent.withValues(alpha: 0.35),
-                      highlightColor: Colors.yellowAccent.withValues(alpha: 0.1),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 10),
-                        decoration: BoxDecoration(
-                          border: Border.all(color: Colors.yellowAccent),
+                    children: <Widget>[
+                      Material(
+                        key: _analysisButtonKey,
+                        color: Colors.transparent,
+                        borderRadius: BorderRadius.circular(10),
+                        child: InkWell(
+                          onTap: () async {
+                            final BuildContext ctx = context;
+                            final bool found = await _fetchAnalysis();
+                            if (!found && ctx.mounted) {
+                              final RenderBox? renderBox =
+                                  _analysisButtonKey.currentContext?.findRenderObject() as RenderBox?;
+                              if (renderBox != null) {
+                                final Offset offset = renderBox.localToGlobal(Offset.zero);
+                                widgetDisplayOverlay(
+                                  context: ctx,
+                                  tapPosition: Offset(offset.dx, offset.dy - 10),
+                                  displayDuration: const Duration(seconds: 3),
+                                  child: const Text(
+                                    '合致がありません',
+                                    style: TextStyle(fontSize: 12, color: Colors.yellowAccent),
+                                  ),
+                                );
+                              }
+                            }
+                          },
                           borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Text(
-                          '過去データからの分析',
-                          style: TextStyle(fontSize: 10, color: Colors.yellowAccent, fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  // 20261201 別の「候補馬」ボタンはやめた（豊田さん：ボタンを増やさず、「AI予想」「予想総括」の中身をコースで入れ替える）
-                  // // @ANCHOR-20261201-MEDIUM-SELECTION  「候補馬」ボタン。コースが medium の人だけに出す（豊田さん決定 A）。
-                  // //   押すと、サーバで計算した候補馬と理由（v1.3.3・AI は使わない）を小さいダイアログで出す。
-                  // if (appParamState.keepLoginUserMap[_loggedInUserId]?.displayCourse == 'medium') ...<Widget>[
-                  //   const SizedBox(width: 10),
-                  //
-                  //   Material(
-                  //     color: Colors.transparent,
-                  //     borderRadius: BorderRadius.circular(10),
-                  //     child: InkWell(
-                  //       onTap: () {
-                  //         final (:String kaisuu, :String basho, :String day) = parseKbdParts(
-                  //           appParamState.selectedScheduleKaisuuBashoDay,
-                  //         );
-                  //         OddsFinderDialog(
-                  //           context: context,
-                  //           hideRaceOverlay: true,
-                  //           widget: MediumSelectionAlert(
-                  //             userId: _loggedInUserId,
-                  //             date: appParamState.selectedScheduleDate,
-                  //             kaisuu: kaisuu,
-                  //             basho: basho,
-                  //             day: day,
-                  //             raceNumber: widget.raceNumber,
-                  //           ),
-                  //         );
-                  //       },
-                  //       borderRadius: BorderRadius.circular(10),
-                  //       splashColor: const Color(0xFFC0C0C0).withValues(alpha: 0.35),
-                  //       highlightColor: const Color(0xFFC0C0C0).withValues(alpha: 0.1),
-                  //       child: Container(
-                  //         padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 10),
-                  //         decoration: BoxDecoration(
-                  //           border: Border.all(color: const Color(0xFFC0C0C0)),
-                  //           borderRadius: BorderRadius.circular(10),
-                  //         ),
-                  //         child: const Text(
-                  //           '候補馬',
-                  //           style: TextStyle(fontSize: 10, color: Color(0xFFC0C0C0), fontWeight: FontWeight.bold),
-                  //         ),
-                  //       ),
-                  //     ),
-                  //   ),
-                  // ],   // 旧（20261201 14:10 まで）
-
-                  // @ANCHOR-20261201-CALIBRATED-YELLOW  standard の人だけ、「期待数値」「強化スコア」のボタンをこの行に並べる
-                  //   （箱の上にボタンの段を作ると高さを取りすぎるため。豊田さん 12/1）
-                  // if (!_isPremiumCourse && !_isMediumCourse) ...<Widget>[
-                  //   const SizedBox(width: 10),
-                  //   _buildStandardYellowButton(label: '期待数値', view: 'expected'),
-                  //   if (calcCalibratedYellowList(sixMinDisplayList).isNotEmpty) ...<Widget>[
-                  //     const SizedBox(width: 10),
-                  //     _buildStandardYellowButton(label: '強化スコア', view: 'calibrated'),
-                  //   ],
-                  // ],   // 旧（〜12/6）
-                  // @ANCHOR-20261206-STANDARD-CALIBRATED-ONLY  standard は強化スコア（馬眼力指数）だけにしたので、切り替えボタンは出さない
-                  //   （よっしーさん 12/5「強化スコアはそれでいいです。スタンダードはそれで充分です」・豊田決定）
-
-                  if (showForecastButtons) ...<Widget>[
-                  const SizedBox(width: 10),
-
-                  Material(
-                    color: Colors.transparent,
-                    borderRadius: BorderRadius.circular(10),
-                    child: InkWell(
-                      onTap: () async {
-                        // medium の人には、サーバで計算した候補馬と理由を出す（AI の予想は出さない）
-                        if (_isMediumCourse) {
-                          final (:String kaisuu, :String basho, :String day) = parseKbdParts(
-                            appParamState.selectedScheduleKaisuuBashoDay,
-                          );
-                          OddsFinderDialog(
-                            context: context,
-                            hideRaceOverlay: true,
-                            widget: MediumSelectionAlert(
-                              userId: _loggedInUserId,
-                              date: appParamState.selectedScheduleDate,
-                              kaisuu: kaisuu,
-                              basho: basho,
-                              day: day,
-                              raceNumber: widget.raceNumber,
-                              startTime: currentRaceModel?.startTime ?? '',
+                          splashColor: Colors.yellowAccent.withValues(alpha: 0.35),
+                          highlightColor: Colors.yellowAccent.withValues(alpha: 0.1),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 10),
+                            decoration: BoxDecoration(
+                              border: Border.all(color: Colors.yellowAccent),
+                              borderRadius: BorderRadius.circular(10),
                             ),
-                          );
-                          return;
-                        }
-
-                        // 取得が終わってから画面を開く（取得前に開くと、空の予想のまま固定される）
-                        if (_isOpeningAiForecast) {
-                          return;
-                        }
-                        _isOpeningAiForecast = true;
-                        final bool aiReady = await _ensureAiForecastLoaded();
-                        _isOpeningAiForecast = false;
-                        if (!mounted) {
-                          return;
-                        }
-                        if (!aiReady) {
-                          ScaffoldMessenger.maybeOf(
-                            // ignore: use_build_context_synchronously
-                            context,
-                          // サーバーが「予想の準備中」と返したときは、その旨を出す
-                          )?.showSnackBar(SnackBar(content: Text(_aiNotReady
-                              ? '予想の準備中です。少し待ってからもう一度押してください'
-                              : 'AI予想を取得できませんでした。少し待ってからもう一度押してください')));
-                          return;
-                        }
-                        OddsFinderDialog(
-                          // ignore: use_build_context_synchronously
-                          context: context,
-                          hideRaceOverlay: true,
-                          widget: AiAnalysisDisplayAlert(
-                            raceNumber: widget.raceNumber,
-                            numToRankMap: numToRankMap,
-                            aiHorseList: _totalForecastAiHorseList,
-                            secondAiHorseList: _secondAiHorseList,
-                            mergedHorseList: _mergedReceived ? _mergedHorseList : null,
-                            upsetRaceValue: _totalForecastUpsetRaceValue,
-                            raceMetrics: _totalForecastRaceMetrics,
-                            raceMetricNotes: _totalForecastRaceMetricNotes,
-                            mergeStatus: _mergeStatus,
-                            mergeStatusReason: _mergeStatusReason,
+                            child: const Text(
+                              '過去データからの分析',
+                              style: TextStyle(fontSize: 10, color: Colors.yellowAccent, fontWeight: FontWeight.bold),
+                            ),
                           ),
-                        );
-                      },
-
-                      borderRadius: BorderRadius.circular(10),
-                      splashColor: const Color(0xFFFFD700).withValues(alpha: 0.35),
-                      highlightColor: const Color(0xFFFFD700).withValues(alpha: 0.1),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 10),
-                        decoration: BoxDecoration(
-                          border: Border.all(color: const Color(0xFFFFD700)),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Text(
-                          'AI予想',
-                          style: TextStyle(fontSize: 10, color: Color(0xFFFFD700), fontWeight: FontWeight.bold),
                         ),
                       ),
-                    ),
-                  ),
 
-                  const SizedBox(width: 10),
+                      // 20261201 別の「候補馬」ボタンはやめた（豊田さん：ボタンを増やさず、「AI予想」「予想総括」の中身をコースで入れ替える）
+                      // // @ANCHOR-20261201-MEDIUM-SELECTION  「候補馬」ボタン。コースが medium の人だけに出す（豊田さん決定 A）。
+                      // //   押すと、サーバで計算した候補馬と理由（v1.3.3・AI は使わない）を小さいダイアログで出す。
+                      // if (appParamState.keepLoginUserMap[_loggedInUserId]?.displayCourse == 'medium') ...<Widget>[
+                      //   const SizedBox(width: 10),
+                      //
+                      //   Material(
+                      //     color: Colors.transparent,
+                      //     borderRadius: BorderRadius.circular(10),
+                      //     child: InkWell(
+                      //       onTap: () {
+                      //         final (:String kaisuu, :String basho, :String day) = parseKbdParts(
+                      //           appParamState.selectedScheduleKaisuuBashoDay,
+                      //         );
+                      //         OddsFinderDialog(
+                      //           context: context,
+                      //           hideRaceOverlay: true,
+                      //           widget: MediumSelectionAlert(
+                      //             userId: _loggedInUserId,
+                      //             date: appParamState.selectedScheduleDate,
+                      //             kaisuu: kaisuu,
+                      //             basho: basho,
+                      //             day: day,
+                      //             raceNumber: widget.raceNumber,
+                      //           ),
+                      //         );
+                      //       },
+                      //       borderRadius: BorderRadius.circular(10),
+                      //       splashColor: const Color(0xFFC0C0C0).withValues(alpha: 0.35),
+                      //       highlightColor: const Color(0xFFC0C0C0).withValues(alpha: 0.1),
+                      //       child: Container(
+                      //         padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 10),
+                      //         decoration: BoxDecoration(
+                      //           border: Border.all(color: const Color(0xFFC0C0C0)),
+                      //           borderRadius: BorderRadius.circular(10),
+                      //         ),
+                      //         child: const Text(
+                      //           '候補馬',
+                      //           style: TextStyle(fontSize: 10, color: Color(0xFFC0C0C0), fontWeight: FontWeight.bold),
+                      //         ),
+                      //       ),
+                      //     ),
+                      //   ),
+                      // ],   // 旧（20261201 14:10 まで）
 
-                  Material(
-                    color: Colors.transparent,
-                    borderRadius: BorderRadius.circular(10),
-                    child: InkWell(
-                      onTap: () async {
-                        final List<int> gapHorseNums = _calcOddsGapHorseNums();
+                      // @ANCHOR-20261201-CALIBRATED-YELLOW  standard の人だけ、「期待数値」「強化スコア」のボタンをこの行に並べる
+                      //   （箱の上にボタンの段を作ると高さを取りすぎるため。豊田さん 12/1）
+                      // if (!_isPremiumCourse && !_isMediumCourse) ...<Widget>[
+                      //   const SizedBox(width: 10),
+                      //   _buildStandardYellowButton(label: '期待数値', view: 'expected'),
+                      //   if (calcCalibratedYellowList(sixMinDisplayList).isNotEmpty) ...<Widget>[
+                      //     const SizedBox(width: 10),
+                      //     _buildStandardYellowButton(label: '強化スコア', view: 'calibrated'),
+                      //   ],
+                      // ],   // 旧（〜12/6）
+                      // @ANCHOR-20261206-STANDARD-CALIBRATED-ONLY  standard は強化スコア（馬眼力指数）だけにしたので、切り替えボタンは出さない
+                      //   （よっしーさん 12/5「強化スコアはそれでいいです。スタンダードはそれで充分です」・豊田決定）
+                      if (showForecastButtons) ...<Widget>[
+                        const SizedBox(width: 10),
 
-                        final List<int> upsetPickupHorseNums = _calcUpsetPickupHorseNums();
-
-                        // medium の人には、AI の印の代わりに、サーバで計算した候補馬（A帯・B帯）の印を出す。
-                        //   AI が出した数字（厳選穴レース・3つの指標・馬眼力指数）は出さない。期待数値・断層・波乱馬・過去データの印は今まで通り。
-                        if (_isMediumCourse) {
-                          final MediumSelectionModel? selection = await _fetchMediumSelection();
-                          if (!mounted) {
-                            return;
-                          }
-                          if (selection == null) {
-                            ScaffoldMessenger.maybeOf(
-                              // ignore: use_build_context_synchronously
-                              context,
-                            )?.showSnackBar(
-                              // 20261201 発走を過ぎたレースでは「表示できません」にする（豊田さん）
-                              SnackBar(
-                                content: Text(
-                                  mediumNotReadyMessage(
-                                    date: currentRaceModel?.date ?? appParamState.selectedScheduleDate,
+                        Material(
+                          color: Colors.transparent,
+                          borderRadius: BorderRadius.circular(10),
+                          child: InkWell(
+                            onTap: () async {
+                              // medium の人には、サーバで計算した候補馬と理由を出す（AI の予想は出さない）
+                              if (_isMediumCourse) {
+                                final (:String kaisuu, :String basho, :String day) = parseKbdParts(
+                                  appParamState.selectedScheduleKaisuuBashoDay,
+                                );
+                                OddsFinderDialog(
+                                  context: context,
+                                  hideRaceOverlay: true,
+                                  widget: MediumSelectionAlert(
+                                    userId: _loggedInUserId,
+                                    date: appParamState.selectedScheduleDate,
+                                    kaisuu: kaisuu,
+                                    basho: basho,
+                                    day: day,
+                                    raceNumber: widget.raceNumber,
                                     startTime: currentRaceModel?.startTime ?? '',
                                   ),
-                                ),
-                              ),
-                            );
-                            return;
-                          }
-                          OddsFinderDialog(
-                            // ignore: use_build_context_synchronously
-                            context: context,
-                            hideRaceOverlay: true,
-                            widget: TotalForecastDisplayAlert(
-                              displayList: sixMinDisplayList,
-                              horseModelMap: horseModelMap,
-                              numToRankMap: numToRankMap,
-                              currentRaceModel: currentRaceModel!,
-                              gapHorseNums: gapHorseNums,
-                              upsetPickupHorseNums: upsetPickupHorseNums,
-                              aiHorseList: const <AiResponseRecommendHorseModel>[],
-                              mediumBandByHorseNo: <int, String>{
-                                for (final MediumSelectionHorseModel h in selection.selected) h.horseNo: h.band,
-                              },
-                            ),
-                          );
-                          return;
-                        }
+                                );
+                                return;
+                              }
 
-                        OddsFinderDialog(
-                          context: context,
-                          hideRaceOverlay: true,
-                          widget: TotalForecastDisplayAlert(
-                            displayList: sixMinDisplayList,
-                            horseModelMap: horseModelMap,
-                            numToRankMap: numToRankMap,
-                            currentRaceModel: currentRaceModel!,
-                            pickupHorse: _aiPickupHorse,
-                            gapHorseNums: gapHorseNums,
-                            upsetPickupHorseNums: upsetPickupHorseNums,
-                            // 統合結果があればそれを使う（サーバー側フィルター適用後の本当の候補）
-                            aiHorseList: _mergedReceived
-                                ? _mergedHorseList
-                                : mergeAiHorseLists(_totalForecastAiHorseList, _secondAiHorseList),
-                            upsetRaceValue: _totalForecastUpsetRaceValue,
-                            raceMetrics: _totalForecastRaceMetrics,
-                            raceMetricNotes: _totalForecastRaceMetricNotes,
+                              // 取得が終わってから画面を開く（取得前に開くと、空の予想のまま固定される）
+                              if (_isOpeningAiForecast) {
+                                return;
+                              }
+                              _isOpeningAiForecast = true;
+                              final bool aiReady = await _ensureAiForecastLoaded();
+                              _isOpeningAiForecast = false;
+                              if (!mounted) {
+                                return;
+                              }
+                              if (!aiReady) {
+                                ScaffoldMessenger.maybeOf(
+                                  // ignore: use_build_context_synchronously
+                                  context,
+                                  // サーバーが「予想の準備中」と返したときは、その旨を出す
+                                )?.showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      _aiNotReady
+                                          ? '予想の準備中です。少し待ってからもう一度押してください'
+                                          : 'AI予想を取得できませんでした。少し待ってからもう一度押してください',
+                                    ),
+                                  ),
+                                );
+                                return;
+                              }
+                              OddsFinderDialog(
+                                // ignore: use_build_context_synchronously
+                                context: context,
+                                hideRaceOverlay: true,
+                                widget: AiAnalysisDisplayAlert(
+                                  raceNumber: widget.raceNumber,
+                                  numToRankMap: numToRankMap,
+                                  aiHorseList: _totalForecastAiHorseList,
+                                  secondAiHorseList: _secondAiHorseList,
+                                  mergedHorseList: _mergedReceived ? _mergedHorseList : null,
+                                  upsetRaceValue: _totalForecastUpsetRaceValue,
+                                  raceMetrics: _totalForecastRaceMetrics,
+                                  raceMetricNotes: _totalForecastRaceMetricNotes,
+                                  mergeStatus: _mergeStatus,
+                                  mergeStatusReason: _mergeStatusReason,
+                                ),
+                              );
+                            },
+
+                            borderRadius: BorderRadius.circular(10),
+                            splashColor: const Color(0xFFFFD700).withValues(alpha: 0.35),
+                            highlightColor: const Color(0xFFFFD700).withValues(alpha: 0.1),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 10),
+                              decoration: BoxDecoration(
+                                border: Border.all(color: const Color(0xFFFFD700)),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: const Text(
+                                'AI予想',
+                                style: TextStyle(fontSize: 10, color: Color(0xFFFFD700), fontWeight: FontWeight.bold),
+                              ),
+                            ),
                           ),
-                        );
-                      },
-                      borderRadius: BorderRadius.circular(10),
-                      splashColor: const Color(0xFFFBB6CE).withValues(alpha: 0.35),
-                      highlightColor: const Color(0xFFFBB6CE).withValues(alpha: 0.1),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 10),
-                        decoration: BoxDecoration(
-                          border: Border.all(color: const Color(0xFFFBB6CE)),
+                        ),
+
+                        const SizedBox(width: 10),
+
+                        Material(
+                          color: Colors.transparent,
                           borderRadius: BorderRadius.circular(10),
+                          child: InkWell(
+                            onTap: () async {
+                              final List<int> gapHorseNums = _calcOddsGapHorseNums();
+
+                              final List<int> upsetPickupHorseNums = _calcUpsetPickupHorseNums();
+
+                              // medium の人には、AI の印の代わりに、サーバで計算した候補馬（A帯・B帯）の印を出す。
+                              //   AI が出した数字（厳選穴レース・3つの指標・馬眼力指数）は出さない。期待数値・断層・波乱馬・過去データの印は今まで通り。
+                              if (_isMediumCourse) {
+                                final MediumSelectionModel? selection = await _fetchMediumSelection();
+                                if (!mounted) {
+                                  return;
+                                }
+                                if (selection == null) {
+                                  ScaffoldMessenger.maybeOf(
+                                    // ignore: use_build_context_synchronously
+                                    context,
+                                  )?.showSnackBar(
+                                    // 20261201 発走を過ぎたレースでは「表示できません」にする（豊田さん）
+                                    SnackBar(
+                                      content: Text(
+                                        mediumNotReadyMessage(
+                                          date: currentRaceModel?.date ?? appParamState.selectedScheduleDate,
+                                          startTime: currentRaceModel?.startTime ?? '',
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                  return;
+                                }
+                                OddsFinderDialog(
+                                  // ignore: use_build_context_synchronously
+                                  context: context,
+                                  hideRaceOverlay: true,
+                                  widget: TotalForecastDisplayAlert(
+                                    displayList: sixMinDisplayList,
+                                    horseModelMap: horseModelMap,
+                                    numToRankMap: numToRankMap,
+                                    currentRaceModel: currentRaceModel!,
+                                    gapHorseNums: gapHorseNums,
+                                    upsetPickupHorseNums: upsetPickupHorseNums,
+                                    aiHorseList: const <AiResponseRecommendHorseModel>[],
+                                    mediumBandByHorseNo: <int, String>{
+                                      for (final MediumSelectionHorseModel h in selection.selected) h.horseNo: h.band,
+                                    },
+                                  ),
+                                );
+                                return;
+                              }
+
+                              OddsFinderDialog(
+                                context: context,
+                                hideRaceOverlay: true,
+                                widget: TotalForecastDisplayAlert(
+                                  displayList: sixMinDisplayList,
+                                  horseModelMap: horseModelMap,
+                                  numToRankMap: numToRankMap,
+                                  currentRaceModel: currentRaceModel!,
+                                  pickupHorse: _aiPickupHorse,
+                                  gapHorseNums: gapHorseNums,
+                                  upsetPickupHorseNums: upsetPickupHorseNums,
+                                  // 統合結果があればそれを使う（サーバー側フィルター適用後の本当の候補）
+                                  aiHorseList: _mergedReceived
+                                      ? _mergedHorseList
+                                      : mergeAiHorseLists(_totalForecastAiHorseList, _secondAiHorseList),
+                                  upsetRaceValue: _totalForecastUpsetRaceValue,
+                                  raceMetrics: _totalForecastRaceMetrics,
+                                  raceMetricNotes: _totalForecastRaceMetricNotes,
+                                ),
+                              );
+                            },
+                            borderRadius: BorderRadius.circular(10),
+                            splashColor: const Color(0xFFFBB6CE).withValues(alpha: 0.35),
+                            highlightColor: const Color(0xFFFBB6CE).withValues(alpha: 0.1),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 10),
+                              decoration: BoxDecoration(
+                                border: Border.all(color: const Color(0xFFFBB6CE)),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: const Text(
+                                '予想総括',
+                                style: TextStyle(fontSize: 10, color: Color(0xFFFBB6CE), fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                          ),
                         ),
-                        child: const Text(
-                          '予想総括',
-                          style: TextStyle(fontSize: 10, color: Color(0xFFFBB6CE), fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                    ),
-                  ),
-                  ],
-                ],
+                      ],
+                    ],
                   );
                 },
               ),
@@ -2104,7 +2114,10 @@ class _RaceContentPageState extends ConsumerState<RaceContentPage> with Controll
             if (_isStandardCourse || _isPremiumCourse)
               _buildCalibratedYellowBox(
                 displayList: sixMinDisplayList,
-                header: const Text('$calibratedScoreLabel$calibratedScoreScopeLabel', style: TextStyle(fontSize: 10, color: Colors.yellowAccent)),   // @ANCHOR-20261214-BANDS621
+                header: const Text(
+                  '$calibratedScoreLabel$calibratedScoreScopeLabel',
+                  style: TextStyle(fontSize: 10, color: Colors.yellowAccent),
+                ), // @ANCHOR-20261214-BANDS621
               ),
 
             SizedBox(height: 40, child: _displayRaceMinutesRow()),
@@ -2218,7 +2231,12 @@ class _RaceContentPageState extends ConsumerState<RaceContentPage> with Controll
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           // header ?? const Text('強化スコア（1〜6番人気）', style: TextStyle(fontSize: 10, color: Colors.yellowAccent)),   // 旧（〜12/6）
-          header ?? const Text('$calibratedScoreLabel$calibratedScoreScopeLabel', style: TextStyle(fontSize: 10, color: Colors.yellowAccent)),   // @ANCHOR-20261214-BANDS621
+          header ??
+              const Text(
+                '$calibratedScoreLabel$calibratedScoreScopeLabel',
+                style: TextStyle(fontSize: 10, color: Colors.yellowAccent),
+              ),
+          // @ANCHOR-20261214-BANDS621
           const SizedBox(height: 3),
           Container(
             width: double.infinity,
@@ -2231,21 +2249,26 @@ class _RaceContentPageState extends ConsumerState<RaceContentPage> with Controll
             // child: SingleChildScrollView(   // 旧（〜20261214）
             child: ScrollConfiguration(
               behavior: ScrollConfiguration.of(context).copyWith(
-                dragDevices: <PointerDeviceKind>{PointerDeviceKind.touch, PointerDeviceKind.mouse, PointerDeviceKind.trackpad, PointerDeviceKind.stylus},
+                dragDevices: <PointerDeviceKind>{
+                  PointerDeviceKind.touch,
+                  PointerDeviceKind.mouse,
+                  PointerDeviceKind.trackpad,
+                  PointerDeviceKind.stylus,
+                },
               ),
               child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: <Widget>[
-                  for (final ({int horseNo, String odds, int popularityRank, double score, int bandRank}) e in list)
-                    _buildExpectedValueCard(
-                      order: e.bandRank,
-                      item: (horseNo: e.horseNo, odds: e.odds, popularityRank: e.popularityRank, score: e.score),
-                      // valueLabel: '強化スコア',   // 旧（〜12/6）
-                      valueLabel: calibratedScoreLabel,   // @ANCHOR-20261206-RENAME-CALIBRATED  画面では「馬眼力指数」と呼ぶ
-                    ),
-                ],
-              ),
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: <Widget>[
+                    for (final ({int horseNo, String odds, int popularityRank, double score, int bandRank}) e in list)
+                      _buildExpectedValueCard(
+                        order: e.bandRank,
+                        item: (horseNo: e.horseNo, odds: e.odds, popularityRank: e.popularityRank, score: e.score),
+                        // valueLabel: '強化スコア',   // 旧（〜12/6）
+                        valueLabel: calibratedScoreLabel, // @ANCHOR-20261206-RENAME-CALIBRATED  画面では「馬眼力指数」と呼ぶ
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -2261,15 +2284,28 @@ class _RaceContentPageState extends ConsumerState<RaceContentPage> with Controll
     required ({int horseNo, String odds, int popularityRank, double score}) item,
     String valueLabel = '期待数値',
   }) {
-    Widget line(String label, String value) {
+    // Widget line(String label, String value) {   // 旧（〜20261214）
+    Widget line(String label, String value, {double valueFontSize = 10}) {
+      // @ANCHOR-20261214-CARD-BIG-VALUE  数字だけ大きさを変えられるように（豊田さん）
       return Row(
         children: <Widget>[
           // 20261201 文字を黄色に（豊田さん）
           // 20261201 「強化スコア」が入るように幅を 48 → 56 に（豊田さん）
-          SizedBox(width: 56, child: Text(label, style: const TextStyle(fontSize: 10, color: Colors.yellowAccent))),
           SizedBox(
-            width: 34,
-            child: Text(value, textAlign: TextAlign.right, style: const TextStyle(fontSize: 10, color: Colors.yellowAccent)),
+            width: 56,
+            child: Text(label, style: const TextStyle(fontSize: 10, color: Colors.yellowAccent)),
+          ),
+          SizedBox(
+            // width: 34,   // 旧（〜20261214）
+            // width: 54,   // 18 のとき（12/14 18:09 豊田さん：大きすぎる）
+            width: 48,
+            // @ANCHOR-20261214-CARD-BIG-VALUE  16 の「64.03」が入る幅
+            // child: Text(value, textAlign: TextAlign.right, style: const TextStyle(fontSize: 10, color: Colors.yellowAccent)),   // 旧（〜20261214）
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+              style: TextStyle(fontSize: valueFontSize, color: Colors.yellowAccent),
+            ),
           ),
         ],
       );
@@ -2291,10 +2327,14 @@ class _RaceContentPageState extends ConsumerState<RaceContentPage> with Controll
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                line('馬番', '${item.horseNo}'),
+                // line('馬番', '${item.horseNo}'),   // 旧（〜20261214）
+                line('馬番', '${item.horseNo}', valueFontSize: 16),
+                // @ANCHOR-20261214-CARD-BIG-VALUE（18 は大きすぎた）
                 line('オッズ', item.odds),
                 line('人気順', '${item.popularityRank}'),
-                line(valueLabel, item.score.toStringAsFixed(2)),
+                // line(valueLabel, item.score.toStringAsFixed(2)),   // 旧（〜20261214）
+                line(valueLabel, item.score.toStringAsFixed(2), valueFontSize: 16),
+                // @ANCHOR-20261214-CARD-BIG-VALUE（18 は大きすぎた）
               ],
             ),
           ),
