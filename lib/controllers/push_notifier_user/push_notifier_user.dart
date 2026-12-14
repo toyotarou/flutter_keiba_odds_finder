@@ -42,7 +42,9 @@ class PushNotifierUser extends _$PushNotifierUser {
 
   /// API からプッシュ通知の送信対象ユーザーを全件取得し、新しい状態を作って返す。
   /// 取得に失敗したときはエラーを表示し、例外を呼び出し元へ投げ直す。
-  Future<PushNotifierUserState> fetchAllPushNotifierUserData() async {
+  // Future<PushNotifierUserState> fetchAllPushNotifierUserData() async {   // 旧（〜20261214）
+  /// @ANCHOR-20261214-OWN-USER-ONLY  管理者の user_id とパスワードを送って読む（プッシュ通知ユーザーリストを開くとき）。
+  Future<PushNotifierUserState> fetchAllPushNotifierUserData({required String adminUserId, required String adminPassword}) async {
     final HttpClient client = ref.read(httpClientProvider);
 
     try {
@@ -50,7 +52,17 @@ class PushNotifierUser extends _$PushNotifierUser {
       final Map<String, PushNotifierUserModel> map = <String, PushNotifierUserModel>{};
 
       // ignore: always_specify_types
-      await client.get(path: APIPath.getHorseOddsFinderPushSubscriptions).then((value) {
+      // await client.get(path: APIPath.getHorseOddsFinderPushSubscriptions).then((value) {   // 旧（〜20261214：全員が開いたときに読んでいた）
+      await client
+          .post(
+            path: APIPath.getHorseOddsFinderPushSubscriptionsForAdmin,
+            body: <String, dynamic>{'admin_user_id': adminUserId, 'admin_password': adminPassword},
+          )
+          // ignore: always_specify_types
+          .then((value) {
+        if (adminGuardErrorMessage(value) != null) {
+          throw Exception('admin_guard');
+        }
         // ignore: avoid_dynamic_calls
         for (int i = 0; i < value['data'].length.toString().toInt(); i++) {
           // ignore: avoid_dynamic_calls
@@ -64,18 +76,33 @@ class PushNotifierUser extends _$PushNotifierUser {
 
       return state.copyWith(pushNotifierUserList: list, pushNotifierUserMap: map);
     } catch (e) {
-      utility.showError('予期せぬエラーが発生しました');
+      // utility.showError('予期せぬエラーが発生しました');   // 旧（〜20261214）
+      if (e.toString() != 'Exception: admin_guard') {
+        utility.showError('予期せぬエラーが発生しました');
+      }
       rethrow; // これにより呼び出し元でキャッチできる
     }
   }
 
   /// プッシュ通知の送信対象ユーザーを全件取得して状態に反映する。失敗したときは状態を変えない。
-  Future<void> getAllPushNotifierUserData() async {
+  // Future<void> getAllPushNotifierUserData() async {   // 旧（〜20261214）
+  //   try {
+  //     final PushNotifierUserState newState = await fetchAllPushNotifierUserData();
+  //
+  //     state = newState;
+  //   } catch (_) {}
+  // }
+  /// @ANCHOR-20261214-OWN-USER-ONLY  管理者の確かめ付きで読む。読めたら true（runWithAdminPassword に渡す）。
+  Future<bool> getAllPushNotifierUserDataForAdmin({required String adminUserId, required String adminPassword}) async {
     try {
-      final PushNotifierUserState newState = await fetchAllPushNotifierUserData();
+      final PushNotifierUserState newState =
+          await fetchAllPushNotifierUserData(adminUserId: adminUserId, adminPassword: adminPassword);
 
       state = newState;
-    } catch (_) {}
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   //============================================== api

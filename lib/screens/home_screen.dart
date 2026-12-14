@@ -203,8 +203,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with ControllersMixin<H
     // summary（全期間・1万件超）は起動時に取得しない。
     // 使用するのは PastRaceOddsTransitionAlert のみで、同画面を開いたときに未取得なら取得している。
     raceResultNotifier.getAllRaceResultData();
-    loginUserNotifier.getAllLoginUserData();
-    pushNotifierUserNotifier.getAllPushNotifierUserData();
+    // loginUserNotifier.getAllLoginUserData();
+    // pushNotifierUserNotifier.getAllPushNotifierUserData();   // 旧（〜20261214：全員が、利用者とプッシュ通知の一覧を丸ごと読んでいた）
+    // @ANCHOR-20261214-OWN-USER-ONLY  開いたときは自分の分だけ読む。一覧は、管理メニューで開くときに管理者のパスワード付きで読む
+    loginUserNotifier.getAllLoginUserData(userId: widget.loggedInUserId);
     popularityRankOddsMedianNotifier.getAllPopularityRankOddsMedianData();
     horseBestWeightNotifier.getAllHorseBestWeightData();
 
@@ -1294,6 +1296,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with ControllersMixin<H
                           label: '利用者リスト',
                           badgeCount: pendingCount,
                           onTap: () async {
+                            // @ANCHOR-20261214-OWN-USER-ONLY  開く前に、管理者のパスワードで全員分を読む（読めなければ開かない）
+                            final bool loaded = await runWithAdminPassword(
+                              context,
+                              (String adminPassword) => loginUserNotifier.getAllLoginUserDataForAdmin(
+                                adminUserId: widget.loggedInUserId,
+                                adminPassword: adminPassword,
+                              ),
+                            );
+                            if (!loaded || !context.mounted) {
+                              return;
+                            }
                             await OddsFinderDialog(
                               context: context,
                               widget: LoginUserListDisplayAlert(
@@ -1345,10 +1358,27 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with ControllersMixin<H
 
                     _buildDrawerRow(
                       label: 'プッシュ通知ユーザーリスト',
-                      onTap: () => OddsFinderDialog(
-                        context: context,
-                        widget: PushNotifierUserListDisplayAlert(loggedInUserId: widget.loggedInUserId),
-                      ),
+                      // onTap: () => OddsFinderDialog(
+                      //   context: context,
+                      //   widget: PushNotifierUserListDisplayAlert(loggedInUserId: widget.loggedInUserId),
+                      // ),   // 旧（〜20261214）
+                      // @ANCHOR-20261214-OWN-USER-ONLY  開く前に、管理者のパスワードで一覧を読む（読めなければ開かない）
+                      onTap: () async {
+                        final bool loaded = await runWithAdminPassword(
+                          context,
+                          (String adminPassword) => pushNotifierUserNotifier.getAllPushNotifierUserDataForAdmin(
+                            adminUserId: widget.loggedInUserId,
+                            adminPassword: adminPassword,
+                          ),
+                        );
+                        if (!loaded || !mounted) {
+                          return;
+                        }
+                        await OddsFinderDialog(
+                          context: context,
+                          widget: PushNotifierUserListDisplayAlert(loggedInUserId: widget.loggedInUserId),
+                        );
+                      },
                     ),
 
                     _buildDrawerRow(

@@ -168,11 +168,16 @@ class _TotalForecastDisplayAlertState extends ConsumerState<TotalForecastDisplay
   /// 予想総括に必要なデータ（高確率馬・馬眼力指数）をまとめて取得する。時間がかかるときだけ読み込み表示を出す。
   Future<void> _fetchAll() async {
     _loadingTimer?.cancel();
-    _loadingTimer = Timer(const Duration(milliseconds: 800), () {
-      if (mounted) {
-        setState(() => _isLoading = true);
-      }
-    });
+    // _loadingTimer = Timer(const Duration(milliseconds: 800), () {
+    //   if (mounted) {
+    //     setState(() => _isLoading = true);
+    //   }
+    // });   // 旧（〜20261214）0.8秒待ってから出していたため、早く読み終わると馬のアニメが一度も出なかった
+    // @ANCHOR-20261214-HORSE-LOADING-NO-WAIT  読み込みを始めたら、すぐ馬のアニメを出す
+    final DateTime shownAt = DateTime.now();   // @ANCHOR-20261214-HORSE-LOADING-MINIMUM  馬を出し始めた時刻
+    if (mounted) {
+      setState(() => _isLoading = true);
+    }
     // await Future.wait(<Future<void>>[_fetchHighProbabilityHorses(), _fetchBaganrikiIndex()]);   // 旧（20261201 まで）
     // medium コースのときは、馬眼力指数（AI が出した数字）を読まない
     await Future.wait(<Future<void>>[
@@ -182,6 +187,11 @@ class _TotalForecastDisplayAlertState extends ConsumerState<TotalForecastDisplay
     ]);
     _loadingTimer?.cancel();
     _loadingTimer = null;
+    // @ANCHOR-20261214-HORSE-LOADING-MINIMUM  出してから1秒たっていなければ、残りの時間だけ馬を見せてから中身を出す
+    final Duration remaining = HorseLoadingIndicator.minimumDisplay - DateTime.now().difference(shownAt);
+    if (remaining > Duration.zero) {
+      await Future<void>.delayed(remaining);
+    }
     if (mounted) {
       setState(() => _isLoading = false);
     }
@@ -514,7 +524,11 @@ class _TotalForecastDisplayAlertState extends ConsumerState<TotalForecastDisplay
 
           // Text('オッズ表示、期待数値の計算には発走6分前のオッズを使用しています。', style: TextStyle(color: Colors.greenAccent, fontSize: 10)),   // 旧（〜12/6）
           Text(
-            'オッズ表示、$calibratedScoreLabelの計算には発走6分前のオッズを使用しています。$calibratedScoreLabelは14〜18頭立ての1〜6番人気だけに出ます。',
+            // 'オッズ表示、$calibratedScoreLabelの計算には発走6分前のオッズを使用しています。$calibratedScoreLabelは14〜18頭立ての1〜6番人気だけに出ます。',   // 旧（〜20261214）
+            // @ANCHOR-20261214-BANDS621  全頭のときの説明
+            calibratedYellowAllHorses
+                ? 'オッズ表示、$calibratedScoreLabelの計算には発走6分前のオッズを使用しています。$calibratedScoreLabelは全頭に出ます（印は上位$calibratedYellowReferenceTop頭）。'
+                : 'オッズ表示、$calibratedScoreLabelの計算には発走6分前のオッズを使用しています。$calibratedScoreLabelは14〜18頭立ての1〜6番人気だけに出ます。',
             style: TextStyle(color: Colors.greenAccent, fontSize: 10),
           ),
         ],
@@ -551,7 +565,9 @@ class _TotalForecastDisplayAlertState extends ConsumerState<TotalForecastDisplay
     // @ANCHOR-20261206-RENAME-CALIBRATED  2列目は期待数値をやめて、馬眼力指数（強化スコア）にする（よっしーさん 12/5・豊田決定）
     //   値がある馬（14〜18頭立ての1〜6番人気）は黄色で出す。それ以外は「-」
     final ({double score, int bandRank})? calibrated = _calibratedByHorseNo[item.num];
-    final bool isInHighlight = calibrated != null;
+    // final bool isInHighlight = calibrated != null;   // 旧（〜20261214）
+    // @ANCHOR-20261214-BANDS621  全頭のときは、全体の上位6頭だけに印（数字は全頭に出す）
+    final bool isInHighlight = calibrated != null && (!calibratedYellowAllHorses || calibrated.bandRank <= calibratedYellowReferenceTop);
     final String upsetScore = calibrated == null ? '' : calibrated.score.toStringAsFixed(2);
 
     String faultRatio = '';

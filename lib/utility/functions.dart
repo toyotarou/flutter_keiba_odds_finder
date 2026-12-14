@@ -1027,7 +1027,31 @@ const Map<int, ({double median, double placeRate})> _calibratedYellowTable = <in
   4: (median: 8.40, placeRate: 15 / 52),
   5: (median: 10.90, placeRate: 11 / 51),
   6: (median: 14.30, placeRate: 11 / 51),
+  // @ANCHOR-20261214-BANDS621  第6.2.1版（CAL_3IN_ALL_V6）：7〜18番人気。calibratedYellowAllHorses が true のときだけ使う
+  7: (median: 16.30, placeRate: 5 / 26),
+  8: (median: 20.20, placeRate: 5 / 26),
+  9: (median: 24.90, placeRate: 5 / 26),
+  10: (median: 29.30, placeRate: 5 / 26),
+  11: (median: 38.00, placeRate: 5 / 52),
+  12: (median: 55.10, placeRate: 11 / 156),
+  13: (median: 71.40, placeRate: 11 / 156),
+  14: (median: 81.00, placeRate: 11 / 156),
+  15: (median: 118.75, placeRate: 1 / 23),
+  16: (median: 146.05, placeRate: 1 / 23),
+  17: (median: 153.55, placeRate: 1 / 23),
+  18: (median: 197.20, placeRate: 1 / 23),
 };
+
+/// @ANCHOR-20261214-BANDS621  馬眼力指数を全頭で出すか（第6.2.1版：全頭数・全馬に同じ式）。
+///   false＝今まで通り（14〜18頭立ての1〜6番人気だけ）。第6.2.1版を本番にするときに true にする。
+// const bool calibratedYellowAllHorses = false;   // 旧（〜20261214）
+const bool calibratedYellowAllHorses = true;   // @ANCHOR-20261214-BANDS621-GO  第6.2.1版を本番に（全頭の馬眼力指数）
+
+/// 全頭のとき、参考の印を付ける頭数（全体の上位。選出には使わない）。
+const int calibratedYellowReferenceTop = 6;
+
+/// 箱の見出しの後ろに付ける文字。
+const String calibratedScoreScopeLabel = calibratedYellowAllHorses ? '（全頭）' : '（1〜6番人気）';
 
 /// 強化スコアを出す。[displayList] はオッズの低い順（人気順）の全出走馬。
 ///   14〜18頭立てで、1〜6番人気の6頭すべてに 1.0倍以上の単勝がそろったときだけ、6頭を「6頭の中の順位」の順に返す。
@@ -1036,12 +1060,16 @@ List<({int horseNo, String odds, int popularityRank, double score, int bandRank}
   List<OddsModel> displayList,
 ) {
   final int headCount = displayList.length;
-  if (headCount < 14 || headCount > 18) {
+  // if (headCount < 14 || headCount > 18) {   // 旧（〜20261214）
+  // @ANCHOR-20261214-BANDS621  全頭のときは頭数を問わない（18頭まで）
+  if (calibratedYellowAllHorses ? (headCount < 1 || headCount > 18) : (headCount < 14 || headCount > 18)) {
     return <({int horseNo, String odds, int popularityRank, double score, int bandRank})>[];
   }
 
   final List<_CalibratedRow> rows = <_CalibratedRow>[];
-  for (int rank = 1; rank <= 6; rank++) {
+  // for (int rank = 1; rank <= 6; rank++) {   // 旧（〜20261214）
+  final int lastRank = calibratedYellowAllHorses ? headCount : 6;   // 全頭のときは全馬（1頭でも単勝が無ければ全部出さない）
+  for (int rank = 1; rank <= lastRank; rank++) {
     final OddsModel horse = displayList[rank - 1];
     final double odds = double.tryParse(horse.odds) ?? 0;
     if (odds < 1.0) {

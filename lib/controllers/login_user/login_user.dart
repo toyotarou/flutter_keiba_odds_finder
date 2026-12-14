@@ -42,7 +42,10 @@ class LoginUser extends _$LoginUser {
 
   /// API からログインユーザーを全件取得し、新しい状態を作って返す。
   /// 取得に失敗したときはエラーを表示し、例外を呼び出し元へ投げ直す。
-  Future<LoginUserState> fetchAllLoginUserData() async {
+  // Future<LoginUserState> fetchAllLoginUserData() async {   // 旧（〜20261214）
+  /// @ANCHOR-20261214-OWN-USER-ONLY  [userId] を渡すと「自分の分だけ」を読む（アプリを開いたとき）。
+  ///   [adminUserId]・[adminPassword] を渡すと、管理者の確かめ付きで全員分を読む（利用者リストを開くとき）。
+  Future<LoginUserState> fetchAllLoginUserData({String? userId, String? adminUserId, String? adminPassword}) async {
     final HttpClient client = ref.read(httpClientProvider);
 
     try {
@@ -51,7 +54,19 @@ class LoginUser extends _$LoginUser {
       final Map<String, LoginUserModel> map = <String, LoginUserModel>{};
 
       // ignore: always_specify_types
-      await client.get(path: APIPath.getHorseOddsFinderLoginUsers).then((value) {
+      // await client.get(path: APIPath.getHorseOddsFinderLoginUsers).then((value) {   // 旧（〜20261214：全員が全員分を読んでいた）
+      final Future<dynamic> request = (adminUserId != null && adminPassword != null)
+          ? client.post(
+              path: APIPath.getHorseOddsFinderLoginUsersForAdmin,
+              body: <String, dynamic>{'admin_user_id': adminUserId, 'admin_password': adminPassword},
+            )
+          : client.post(path: APIPath.getMyLoginUser, body: <String, dynamic>{'user_id': userId ?? ''});
+      // ignore: always_specify_types
+      await request.then((value) {
+        // 管理者の確かめで止められたときは、案内の文を覚えさせて、例外で抜ける（一覧は変えない）
+        if (adminGuardErrorMessage(value) != null) {
+          throw Exception('admin_guard');
+        }
         // ignore: avoid_dynamic_calls
         for (int i = 0; i < value['data'].length.toString().toInt(); i++) {
           // ignore: avoid_dynamic_calls
@@ -65,18 +80,34 @@ class LoginUser extends _$LoginUser {
 
       return state.copyWith(loginUserList: list, loginUserMap: map);
     } catch (e) {
-      utility.showError('予期せぬエラーが発生しました');
+      // utility.showError('予期せぬエラーが発生しました');   // 旧（〜20261214）
+      if (e.toString() != 'Exception: admin_guard') {
+        utility.showError('予期せぬエラーが発生しました');
+      }
       rethrow; // これにより呼び出し元でキャッチできる
     }
   }
 
   /// ログインユーザーを全件取得して状態に反映する。失敗したときは状態を変えない。
-  Future<void> getAllLoginUserData() async {
+  // Future<void> getAllLoginUserData() async {   // 旧（〜20261214）
+  Future<void> getAllLoginUserData({String? userId}) async {
     try {
-      final LoginUserState newState = await fetchAllLoginUserData();
+      final LoginUserState newState = await fetchAllLoginUserData(userId: userId);
 
       state = newState;
     } catch (_) {}
+  }
+
+  /// @ANCHOR-20261214-OWN-USER-ONLY  管理者の確かめ付きで全員分を読む。読めたら true（runWithAdminPassword に渡す）。
+  Future<bool> getAllLoginUserDataForAdmin({required String adminUserId, required String adminPassword}) async {
+    try {
+      final LoginUserState newState = await fetchAllLoginUserData(adminUserId: adminUserId, adminPassword: adminPassword);
+
+      state = newState;
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   //============================================== api

@@ -9,6 +9,7 @@
 
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';   // @ANCHOR-20261214-YELLOW-BOX-DRAG
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 // 馬アイコンを画像に変えたため未使用になった（2026-11-24）
@@ -139,6 +140,7 @@ class _RaceContentPageState extends ConsumerState<RaceContentPage> with Controll
   int _aiPendingCount = 0;
   bool _showAiLoading = false;
   Timer? _aiLoadingTimer;
+  DateTime? _aiLoadingShownAt;   // @ANCHOR-20261214-HORSE-LOADING-MINIMUM  馬を出し始めた時刻
 
   // 人気順カードの展開状態（馬番 → 展開中か）。フロートタイトルを「展開中のカードだけ」に出すために保持する。
   // 値がない馬は appParamState.allExpanded と同じ扱い。allExpanded が切り替わったらクリアする（ExpansionTile の Key も作り直されるため）。
@@ -548,11 +550,16 @@ class _RaceContentPageState extends ConsumerState<RaceContentPage> with Controll
   void _beginAiFetch() {
     if (_aiPendingCount == 0) {
       _aiLoadingTimer?.cancel();
-      _aiLoadingTimer = Timer(const Duration(milliseconds: 800), () {
-        if (mounted && _aiPendingCount > 0) {
-          setState(() => _showAiLoading = true);
-        }
-      });
+      // _aiLoadingTimer = Timer(const Duration(milliseconds: 800), () {
+      //   if (mounted && _aiPendingCount > 0) {
+      //     setState(() => _showAiLoading = true);
+      //   }
+      // });   // 旧（〜20261214）0.8秒待ってから出していたため、早く読み終わると馬のアニメが一度も出なかった
+      // @ANCHOR-20261214-HORSE-LOADING-NO-WAIT  読み込みを始めたら、すぐ馬のアニメを出す
+      if (mounted) {
+        _aiLoadingShownAt = DateTime.now();   // @ANCHOR-20261214-HORSE-LOADING-MINIMUM
+        setState(() => _showAiLoading = true);
+      }
     }
     _aiPendingCount++;
   }
@@ -563,6 +570,20 @@ class _RaceContentPageState extends ConsumerState<RaceContentPage> with Controll
     if (_aiPendingCount == 0) {
       _aiLoadingTimer?.cancel();
       _aiLoadingTimer = null;
+      // @ANCHOR-20261214-HORSE-LOADING-MINIMUM  出してから1秒たっていなければ、残りの時間だけ馬を見せてから消す
+      final DateTime? shownAt = _aiLoadingShownAt;
+      final Duration remaining = shownAt == null
+          ? Duration.zero
+          : HorseLoadingIndicator.minimumDisplay - DateTime.now().difference(shownAt);
+      if (_showAiLoading && remaining > Duration.zero) {
+        _aiLoadingTimer = Timer(remaining, () {
+          _aiLoadingTimer = null;
+          if (mounted && _aiPendingCount == 0) {
+            setState(() => _showAiLoading = false);
+          }
+        });
+        return;
+      }
       _showAiLoading = false;
       if (mounted) {
         setState(() {});
@@ -2083,7 +2104,7 @@ class _RaceContentPageState extends ConsumerState<RaceContentPage> with Controll
             if (_isStandardCourse || _isPremiumCourse)
               _buildCalibratedYellowBox(
                 displayList: sixMinDisplayList,
-                header: const Text('$calibratedScoreLabel（1〜6番人気）', style: TextStyle(fontSize: 10, color: Colors.yellowAccent)),
+                header: const Text('$calibratedScoreLabel$calibratedScoreScopeLabel', style: TextStyle(fontSize: 10, color: Colors.yellowAccent)),   // @ANCHOR-20261214-BANDS621
               ),
 
             SizedBox(height: 40, child: _displayRaceMinutesRow()),
@@ -2197,7 +2218,7 @@ class _RaceContentPageState extends ConsumerState<RaceContentPage> with Controll
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           // header ?? const Text('強化スコア（1〜6番人気）', style: TextStyle(fontSize: 10, color: Colors.yellowAccent)),   // 旧（〜12/6）
-          header ?? const Text('$calibratedScoreLabel（1〜6番人気）', style: TextStyle(fontSize: 10, color: Colors.yellowAccent)),
+          header ?? const Text('$calibratedScoreLabel$calibratedScoreScopeLabel', style: TextStyle(fontSize: 10, color: Colors.yellowAccent)),   // @ANCHOR-20261214-BANDS621
           const SizedBox(height: 3),
           Container(
             width: double.infinity,
@@ -2206,7 +2227,13 @@ class _RaceContentPageState extends ConsumerState<RaceContentPage> with Controll
               border: Border.all(color: Colors.yellowAccent.withValues(alpha: 0.5)),
               borderRadius: BorderRadius.circular(4),
             ),
-            child: SingleChildScrollView(
+            // @ANCHOR-20261214-YELLOW-BOX-DRAG  全頭になって横に長くなったので、パソコンのブラウザでもマウスでつかんで横に動かせるようにする（スマホの指の動きは今までどおり）
+            // child: SingleChildScrollView(   // 旧（〜20261214）
+            child: ScrollConfiguration(
+              behavior: ScrollConfiguration.of(context).copyWith(
+                dragDevices: <PointerDeviceKind>{PointerDeviceKind.touch, PointerDeviceKind.mouse, PointerDeviceKind.trackpad, PointerDeviceKind.stylus},
+              ),
+              child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: <Widget>[
@@ -2218,6 +2245,7 @@ class _RaceContentPageState extends ConsumerState<RaceContentPage> with Controll
                       valueLabel: calibratedScoreLabel,   // @ANCHOR-20261206-RENAME-CALIBRATED  画面では「馬眼力指数」と呼ぶ
                     ),
                 ],
+              ),
               ),
             ),
           ),

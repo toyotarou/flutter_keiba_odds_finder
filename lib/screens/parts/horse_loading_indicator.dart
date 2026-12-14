@@ -5,7 +5,7 @@
 //                順番に切り替えて走らせる。
 // 作成者       : Hideyuki Toyoda
 // 作成日       : 2026-12-10
-// 最終更新日   : 2026-12-10
+// 最終更新日   : 2026-12-14
 // =============================================================================
 
 import 'package:flutter/material.dart';
@@ -17,8 +17,12 @@ class HorseLoadingIndicator extends StatefulWidget {
     this.width = 160,
     this.color = Colors.white,
     this.strideDuration = const Duration(milliseconds: 1000),
-    this.opacity = 0.2,
+    // this.opacity = 0.2,   // 旧（〜12/12）：暗い背景の上で薄すぎて見えない（豊田さん 12/12）
+    this.opacity = 0.7,   // @ANCHOR-20261212-HORSE-LOADING-OPACITY
   });
+
+  /// @ANCHOR-20261214-HORSE-LOADING-MINIMUM  読み込みがすぐ終わっても、馬を見せておく最低の時間（豊田さん 12/14 A：最低1秒）
+  static const Duration minimumDisplay = Duration(milliseconds: 1000);
 
   /// 馬の横幅。高さは画像の縦横比から決まる。
   final double width;
