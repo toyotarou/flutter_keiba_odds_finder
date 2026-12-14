@@ -169,7 +169,8 @@ class _MediumSelectionAlertState extends ConsumerState<MediumSelectionAlert> {
               Container(
                 padding: const EdgeInsets.symmetric(vertical: 1, horizontal: 6),
                 decoration: BoxDecoration(color: courseColor('medium'), borderRadius: BorderRadius.circular(5)),
-                child: Text('${horse.band}帯', style: const TextStyle(fontSize: 10)),
+                // child: Text('${horse.band}帯', style: const TextStyle(fontSize: 10)),   // 旧（〜20261215）
+                child: const Text('候補', style: TextStyle(fontSize: 10)),   // @ANCHOR-20261215-MEDIUM-HIDE-BAND  よっしーさん 12/14：A帯・B帯は出さない（選び方を推測されないため）
               ),
               const SizedBox(width: 8),
               Expanded(

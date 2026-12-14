@@ -772,7 +772,8 @@ class _TotalForecastDisplayAlertState extends ConsumerState<TotalForecastDisplay
             borderRadius: BorderRadius.circular(3),
           ),
           child: Text(
-            '$mediumBand帯',
+            // '$mediumBand帯',   // 旧（〜20261215）
+            '候補',   // @ANCHOR-20261215-MEDIUM-HIDE-BAND  よっしーさん 12/14：A帯・B帯は出さない
             style: const TextStyle(fontSize: 9, color: Color(0xFFC0C0C0), fontWeight: FontWeight.bold),
           ),
         ),
