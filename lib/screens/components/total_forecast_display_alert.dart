@@ -478,7 +478,7 @@ class _TotalForecastDisplayAlertState extends ConsumerState<TotalForecastDisplay
         // 0 は「対象外」（その人気帯の馬がいない）
         Text(value == null ? '未算出' : (value == 0 ? '対象外' : value.toString()), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
         // 何から算出したか（「暫定」「E5」「参考・複勝オッズ」「時系列不足」など）。添える言葉があるときだけ出す
-        if (note != null) Text('（$note）', style: const TextStyle(fontSize: 8, color: Colors.white70)),
+        // if (note != null) Text('（$note）', style: const TextStyle(fontSize: 8, color: Colors.white70)),   // 旧（〜20261214）@ANCHOR-20261214-HIDE-METRIC-NOTE  星の下の（暫定）（参考・複勝オッズ）などは出さない（豊田さん 12/14：不要な情報）
       ],
     );
   }
